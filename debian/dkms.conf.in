@@ -151,6 +151,8 @@ if [ "$KERNEL_SKIP_MAXIM_SERDES" -eq 1 ]; then
 PATCH[$((++j))]="0062-ipu6-isys-allow-virtual-channels-on-16-csi2-input-vi.patch"
 PATCH_MATCH[$j]="^(6.1[278])|^(7.[0])"
 fi
+PATCH[$((++j))]="0063-ipu6-register-buttress-IRQ-handler-earlier-in-pci_pr.patch"
+PATCH_MATCH[$j]="^(6.1[278])|^(7.[0])"
 
 # IPU7 drivers Reference OoT patches
 PATCH[$((++j))]="0100-media-ipu7-ipu7-isys-csi2-get-link-frequency-from-pa.patch"
@@ -182,6 +184,12 @@ if [ "$KERNEL_SKIP_MAXIM_SERDES" -eq 1 ]; then
 PATCH[$((++j))]="0112-ipu7-isys-allow-virtual-channels-on-16-csi2-input-vi.patch"
 PATCH_MATCH[$j]="^(6.1[278])|^(7.[0])"
 fi
+PATCH[$((++j))]="0113-media-ipu7-set-CSI2-port-count-by-hardware-version.patch"
+PATCH_MATCH[$j]="^(6.1[278])|^(7.[0])"
+PATCH[$((++j))]="0114-ipu7-register-buttress-IRQ-handler-earlier-in-pci_pr.patch"
+PATCH_MATCH[$j]="^(6.1[278])|^(7.[0])"
+PATCH[$((++j))]="0115-media-ipu7-isys-warn-when-disabling-remote-CSI2-stre.patch"
+PATCH_MATCH[$j]="^(6.1[278])|^(7.[0])"
 
 i=0
 
