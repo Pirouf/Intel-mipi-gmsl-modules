@@ -4,6 +4,24 @@ intel-mipi-gmsl-drivers (20261030-0) UNRELEASED; urgency=low
 
  -- ECI Maintainer <eci.maintainer@intel.com>  Fri, 30 Oct 2026 19:20:00 +0000
 
+intel-mipi-gmsl-drivers (20260907-eci9) UNRELEASED; urgency=low
+
+  * ipu7-isys: warn when disabling remote CSI2 streams fails
+  * maxim-serdes: retry stream start when serializer sees no PCLKDET
+  * d4xx: wait for stream idle on stop and propagate enable_streams errors
+
+ -- ECI Maintainer <eci.maintainer@intel.com>  Fri, 11 Dec 2026 12:46:00 +0000
+
+intel-mipi-gmsl-drivers (20260907-eci8) UNRELEASED; urgency=low
+
+  * ipu7, ipu6 : register buttress IRQ handler earlier in pci_probe (WA for QEMU passthrough)
+  * script/d4xx: auto-detect IPU media device in upstream-rs-enum.sh
+  * media: d4xx: Add D41x and D40X support, detect Y8I IR format
+  * media: d4xx: align kernel module versions to dkms dpkg
+  * media: i2c: add alternative ar0234 chip id
+
+ -- ECI Maintainer <eci.maintainer@intel.com>  Thu, 10 Dec 2026 08:51:00 +0000
+
 intel-mipi-gmsl-drivers (20260907-0eci7) UNRELEASED; urgency=low
 
   * acpi, ipu7 : add initial kbox A-151 SSDT-overlays
@@ -12,7 +30,7 @@ intel-mipi-gmsl-drivers (20260907-0eci7) UNRELEASED; urgency=low
   * maxim-serdes : restrict i2c-attr silent skip intel-bkc linux image
   * mc-setup : restrict i2c-attr silent skip intel-bkc linux image
 
- -- ECI Maintainer <eci.maintainer@intel.com>  Fri, 23 Oct 2026 12:46:00 +0000
+ -- ECI Maintainer <eci.maintainer@intel.com>  Fri, 30 Oct 2026 12:46:00 +0000
 
 intel-mipi-gmsl-drivers (20260907-0eci6) UNRELEASED; urgency=low
 
