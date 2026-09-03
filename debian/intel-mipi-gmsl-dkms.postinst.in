@@ -114,6 +114,10 @@ case "$1" in
 			sed -i "s/^\(blacklist intel_ipu6_isys$\)/# \1/g" /etc/modprobe.d/blacklist-intel-ipu.conf
 			sed -i "s/^\(blacklist intel_ipu7$\)/# \1/g" /etc/modprobe.d/blacklist-intel-ipu.conf
 			sed -i "s/^\(blacklist intel_ipu7_isys$\)/# \1/g" /etc/modprobe.d/blacklist-intel-ipu.conf
+			# PSYS (ISP) for any RAW Bayer sensor, not only the ones handled by
+			# mc-setup.sh / ipu_max9x_bind.sh
+			sed -i "s/^\(blacklist intel_ipu6_psys$\)/# \1/g" /etc/modprobe.d/blacklist-intel-ipu.conf
+			sed -i "s/^\(blacklist intel_ipu7_psys$\)/# \1/g" /etc/modprobe.d/blacklist-intel-ipu.conf
 
 			if [ -e $AML ]; then
 				echo "postinst build for ${MAX9X} ACPI SSDT-overlay ${IPU}/${BOARD}_${SENSOR}.aml" >&2
@@ -148,10 +152,12 @@ case "$1" in
 
 			# apply failsafe : mitigate risk of kernel boot failure when:
 			# - user-defined UEFI builtin Camera PDATA are incorrect
-			sed -i "s/^# \(blacklist intel_ipu6\)/\1/g" /etc/modprobe.d/blacklist-intel-ipu.conf
+			sed -i "s/^# \(blacklist intel_ipu6$\)/\1/g" /etc/modprobe.d/blacklist-intel-ipu.conf
 			sed -i "s/^# \(blacklist intel_ipu6_isys$\)/\1/g" /etc/modprobe.d/blacklist-intel-ipu.conf
 			sed -i "s/^# \(blacklist intel_ipu7$\)/\1/g" /etc/modprobe.d/blacklist-intel-ipu.conf
 			sed -i "s/^# \(blacklist intel_ipu7_isys$\)/\1/g" /etc/modprobe.d/blacklist-intel-ipu.conf
+			sed -i "s/^# \(blacklist intel_ipu6_psys$\)/\1/g" /etc/modprobe.d/blacklist-intel-ipu.conf
+			sed -i "s/^# \(blacklist intel_ipu7_psys$\)/\1/g" /etc/modprobe.d/blacklist-intel-ipu.conf
 
 			if [ -e /etc/default/grub.d/ssdt.cfg ]; then
 

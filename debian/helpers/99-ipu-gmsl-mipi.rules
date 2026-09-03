@@ -6,6 +6,23 @@ SUBSYSTEM=="video4linux", ATTR{name}=="i2c-isx031-*", RUN+="/bin/bash -c '/usr/s
 SUBSYSTEM=="video4linux", ATTR{name}=="i2c-imx390-*", RUN+="/bin/bash -c '/usr/share/camera/ipu_max9x_bind.sh -s imx390 -n > /dev/kmsg'"
 SUBSYSTEM=="video4linux", ATTR{name}=="i2c-ar0234-*", RUN+="/bin/bash -c '/usr/share/camera/ipu_max9x_bind.sh -s ar0234 -n > /dev/kmsg'"
 
+# PSYS (ISP) device node for any RAW Bayer sensor (e.g. imx390, ar0234, vb1940),
+# auto-loaded once intel_ipu6_psys / intel_ipu7_psys are not blacklisted.
+SUBSYSTEM=="intel-ipu[67]-psys", KERNEL=="ipu*-psys[0-9]*", GROUP="video", MODE="0660", RUN+="/bin/sh -c 'mkdir -p /run/camera && chown root:video /run/camera && chmod 0777 /run/camera'"
+
+# To load PSYS only for given sensors, blacklist intel_ipu6_psys / intel_ipu7_psys
+# and flag the sensor with IPU_PSYS_LOAD=1, e.g.:
+#  maxim-serdes SSDT-overlay sensor entities (e.g. media-ctl -e "ar0234 5-0010")
+#SUBSYSTEM=="video4linux", ATTR{name}=="vb1940 *", ENV{IPU_PSYS_LOAD}="1"
+#SUBSYSTEM=="video4linux", ATTR{name}=="ar0234 *", ENV{IPU_PSYS_LOAD}="1"
+#  max9x UEFI builtin Camera PDATA sensor entities (e.g. media-ctl -e "i2c-ar0234-a-0")
+#SUBSYSTEM=="video4linux", ATTR{name}=="i2c-ar0234-*", ENV{IPU_PSYS_LOAD}="1"
+#SUBSYSTEM=="video4linux", ATTR{name}=="i2c-imx390-*", ENV{IPU_PSYS_LOAD}="1"
+# The PSYS module matching the IPU generation is resolved from the IPU auxiliary
+# device (intel_ipu6.psys.N -> intel_ipu6_psys, intel_ipu7.psys.N -> intel_ipu7_psys),
+# loaded by name since modprobe by alias honours the blacklist.
+SUBSYSTEM=="video4linux", ENV{IPU_PSYS_LOAD}=="1", RUN+="/bin/sh -c 'for d in /sys/bus/auxiliary/devices/intel_ipu[67].psys.*; do [ -e $$d ] && /sbin/modprobe $$(basename $$d | cut -d. -f1)_psys; done; true'"
+
 # TEMPORARY : Device rules for Intel RealSense MIPI devices.
 # DFU rules
 SUBSYSTEM=="d4xx-class", KERNEL=="d4xx-dfu*", GROUP="video", MODE="0660"
@@ -15,7 +32,10 @@ SUBSYSTEM=="video4linux", ATTR{name}=="DS5 mux ?-[0-9]", RUN+="/bin/bash -c '/us
 
 # video links for SDK, binding maxim-serdes/max9295b SSDT-overlay ACPI for ipu6/ipu7/ipu8
 #  (e.g .used udevadm info -a -p $(udevadm info -q path -n $(media-ctl -e "max96717 5-0042")) )
-SUBSYSTEM=="video4linux", ATTR{name}=="max96717 *", RUN+="/bin/bash -c '/usr/share/camera/acpi/mc-setup.sh > /dev/kmsg'"
+#  mc-setup.sh configures the whole media graph: run it once per burst of subdev
+#  events. The first worker takes the lock and waits for the other subdevs to
+#  register, concurrent workers (flock -n) exit immediately.
+SUBSYSTEM=="video4linux", ATTR{name}=="max96717 *", RUN+="/usr/bin/flock -n /run/ipu-mc-setup.lock /bin/sh -c 'sleep 2; /usr/share/camera/acpi/mc-setup.sh > /dev/kmsg'"
 
 # video links for SDK, binding maxim-serdes/max9295d SSDT-overlay ACPI for ipu6/ipu7/ipu8
 #  (e.g .used udevadm info -a -p $(udevadm info -q path -n $(media-ctl -e "max96717 16-0062")) )
@@ -23,7 +43,7 @@ SUBSYSTEM=="video4linux", ATTR{name}=="max96717 *", RUN+="/bin/bash -c '/usr/sha
 
 # video links for SDK, binding  binding maxim-serdes SSDT-overlay ACPI for ipu6/ipu7/ipu8
 #  (e.g .used udevadm info -a -p $(udevadm info -q path -n $(media-ctl -e "max96717 16-0062")) )
-SUBSYSTEM=="video4linux", ATTR{name}=="INTC10CD", RUN+="/bin/bash -c '/usr/share/camera/acpi/mc-setup.sh > /dev/kmsg; /usr/share/camera/acpi/upstream-rs-enum.sh > /dev/kmsg'"
+SUBSYSTEM=="video4linux", ATTR{name}=="INTC10CD", RUN+="/usr/bin/flock -n /run/ipu-rs-enum.lock /bin/sh -c 'sleep 2; /usr/bin/flock /run/ipu-mc-setup.lock /usr/share/camera/acpi/mc-setup.sh > /dev/kmsg; /usr/share/camera/acpi/upstream-rs-enum.sh > /dev/kmsg'"
 
 # default max96724 gmsl link_freq override for PTL ipu6/ipu7 DWC DPHY and CPHY
 #  (e.g .used udevadm info -a -p $(udevadm info -q path -n $(media-ctl -e "i2c-isx031-a-0")) )

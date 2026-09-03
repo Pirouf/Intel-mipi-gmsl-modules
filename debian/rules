@@ -47,6 +47,7 @@ generated_dkms_files = \
   debian/intel-mipi-gmsl-dkms.config \
   debian/intel-mipi-gmsl-dkms.templates \
   debian/intel-mipi-gmsl-dkms.postinst \
+  debian/intel-mipi-gmsl-dkms.preinst \
   debian/intel-mipi-gmsl-dkms.postrm \
   $(empty)
 
@@ -130,7 +131,7 @@ override_dh_auto_test:
 override_dh_auto_install:
 override_dh_auto_clean:
 
-override_dh_dkms: debian/dkms.conf debian/intel-mipi-gmsl-dkms.postinst debian/intel-mipi-gmsl-dkms.postrm
+override_dh_dkms: debian/dkms.conf debian/intel-mipi-gmsl-dkms.postinst debian/intel-mipi-gmsl-dkms.preinst debian/intel-mipi-gmsl-dkms.postrm
 	dh_dkms -V $(DEB_VERSION_UPSTREAM_REVISION) -- debian/dkms.conf
 	cp -a debian/intel-mipi-gmsl-dkms.postinst debian/intel-mipi-gmsl-dkms.postinst.debhelper
 	cp -a debian/intel-mipi-gmsl-dkms.postrm debian/intel-mipi-gmsl-dkms.postrm.debhelper
@@ -146,6 +147,9 @@ override_dh_install: debian/intel-mipi-gmsl-dkms.install debian/dkms.conf $(asl_
 
 override_dh_installsystemd:
 	dh_installsystemd --no-start --no-restart-on-upgrade --no-restart-after-upgrade --name=v4l2-gmsl-init
+
+override_dh_installinitramfs: debian/$(DKMS_PACKAGE_NAME).initramfs-hook
+	dh_installinitramfs -p$(DKMS_PACKAGE_NAME)
 
 override_dh_clean:
 	-rm -f $(generated_dkms_files)

@@ -1,0 +1,35 @@
+#!/bin/sh
+# intel-mipi-gmsl-dkms: keep the IPU drivers out of the initramfs-tools
+# initramfs, as debian/helpers/ipu-omit.conf does for dracut.
+
+PREREQ=""
+
+prereqs()
+{
+	echo "$PREREQ"
+}
+
+case "$1" in
+prereqs)
+	prereqs
+	exit 0
+	;;
+esac
+
+IPU_MODULES_RE='(^|/)intel[-_]ipu[67]([-_](isys|psys))?(\.ko(\.[a-z]+)?)?$'
+
+# initramfs-tools >= 0.137 queues the modules, copied after the hooks
+if [ -n "${__MODULES_TO_ADD}" ] && [ -f "${__MODULES_TO_ADD}" ]; then
+	grep -vE "${IPU_MODULES_RE}" "${__MODULES_TO_ADD}" > "${__MODULES_TO_ADD}.ipu" || true
+	cat "${__MODULES_TO_ADD}.ipu" > "${__MODULES_TO_ADD}"
+	rm -f "${__MODULES_TO_ADD}.ipu"
+fi
+
+# modules already copied (MODULES=list / dep, older initramfs-tools)
+if [ -d "${DESTDIR}/lib/modules/${version}" ]; then
+	find "${DESTDIR}/lib/modules/${version}" -type f \
+		-regextype posix-extended -regex ".*/intel[-_]ipu[67]([-_](isys|psys))?\.ko(\.[a-z]+)?" \
+		-delete
+fi
+
+exit 0

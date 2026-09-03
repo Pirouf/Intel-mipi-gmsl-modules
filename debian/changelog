@@ -1,12 +1,90 @@
 intel-mipi-gmsl-drivers (20260907-1) UNRELEASED; urgency=low
 
+  * postinst: un-blacklist intel_ipu6_psys / intel_ipu7_psys together
+    with ISYS in the SSDT-overlay path, re-blacklist them in the UEFI
+    builtin PDATA fallback path. Anchor the intel_ipu6 fallback pattern,
+    it also matched the _isys / _psys entries.
+  * udev: set the PSYS node group/mode (video, 0660) and create
+    /run/camera on any intel-ipu6-psys / intel-ipu7-psys device, instead
+    of per-sensor script chown/chmod.
+  * udev: add commented per-sensor templates (vb1940, ar0234, imx390)
+    setting IPU_PSYS_LOAD=1, for users keeping PSYS blacklisted, and a
+    rule loading intel_ipu6_psys or intel_ipu7_psys by module name,
+    resolved from the IPU auxiliary device intel_ipu[67].psys.N.
+  * dkms.conf: ipu6, ipu7: add MODULE_FIRMWARE to include firmware in initramfs
+  * dracut: ship debian/helpers/ipu-omit.conf as
+    /usr/lib/dracut/dracut.conf.d/ipu-omit.conf with omit_drivers for
+    intel-ipu6{,-isys,-psys} and intel-ipu7{,-isys,-psys}. Admins can
+    override it with /etc/dracut.conf.d/ipu-omit.conf.
+  * initramfs-tools: add debian/intel-mipi-gmsl-dkms.initramfs-hook,
+    installed by dh_installinitramfs as
+    /usr/share/initramfs-tools/hooks/intel-mipi-gmsl-dkms. It drops the
+    IPU modules from the __MODULES_TO_ADD queue and deletes any IPU
+    module already copied into DESTDIR.
+  * initramfs-tools: add debian/intel-mipi-gmsl-dkms.initramfs-hook,
+    installed by dh_installinitramfs as
+    /usr/share/initramfs-tools/hooks/intel-mipi-gmsl-dkms. It drops the
+    IPU modules from the __MODULES_TO_ADD queue and deletes any IPU
+    module already copied into DESTDIR.
+  * postrm: stop removing /usr/src in the upgrade, failed-upgrade,
+    abort-* and disappear cases. dpkg owns those files. Only clear
+    /var/lib/dkms/<pkg>.
+  * preinst (new): on install or upgrade from a previous version, clear
+    the leftover /var/lib/dkms/<pkg> tree. The old prerm has already run
+    "dkms remove" at that point. An old postrm only wipes /usr/src when
+    that tree exists, so this lets upgrades from released versions keep
+    the new sources.
+  * rules: add an explicit override_dh_installinitramfs. It also
+    registers the update-initramfs trigger, so dpkg regenerates the
+    initramfs once after the DKMS build on install, upgrade and removal.
+    rules: generate preinst from preinst.in like the other maintainer
+    scripts.
+
+ -- ECI Maintainer <eci.maintainer@intel.com>  Tue, 21 Dec 2026 15:44:00 +0000
+
+intel-mipi-gmsl-drivers (20260907-eci9) UNRELEASED; urgency=low
+
+  * ipu7-isys: warn when disabling remote CSI2 streams fails
+  * maxim-serdes: retry stream start when serializer sees no PCLKDET
+  * d4xx: wait for stream idle on stop and propagate enable_streams errors
+
+ -- ECI Maintainer <eci.maintainer@intel.com>  Fri, 11 Dec 2026 12:46:00 +0000
+
+intel-mipi-gmsl-drivers (20260907-eci8) UNRELEASED; urgency=low
+
+  * ipu7, ipu6 : register buttress IRQ handler earlier in pci_probe (WA for QEMU passthrough)
+  * script/d4xx: auto-detect IPU media device in upstream-rs-enum.sh
+  * media: d4xx: Add D41x and D40X support, detect Y8I IR format
+  * media: d4xx: align kernel module versions to dkms dpkg
+  * media: i2c: add alternative ar0234 chip id
+
+ -- ECI Maintainer <eci.maintainer@intel.com>  Thu, 10 Dec 2026 08:51:00 +0000
+
+intel-mipi-gmsl-drivers (20260907-0eci7) UNRELEASED; urgency=low
+
+  * acpi, ipu7 : add initial kbox A-151 SSDT-overlays
+  * acpi, ipu7 : add initial adv Mio-5381 SSDT-overlays
+  * acpi, ipu6 : add initial adv MIOe-GSML SSDT-overlays
+  * maxim-serdes : restrict i2c-attr silent skip intel-bkc linux image
+  * mc-setup : restrict i2c-attr silent skip intel-bkc linux image
+
+ -- ECI Maintainer <eci.maintainer@intel.com>  Fri, 30 Oct 2026 12:46:00 +0000
+
+intel-mipi-gmsl-drivers (20260907-0eci6) UNRELEASED; urgency=low
+
+  * acpi, ipu8 : add initial stereolabs ar0324 and max9295d SSDT-overlays
+  * acpi, ipu7 : add initial air-255 SSDT-overlays
+  * acpi, ipu7 : add board-specific namespacing for SSDT-overlays
+  * maxim-serdes : add max96724 internal FSYNC
+  * maxim-serdes : add stereolabs ar0324 and max9295d zedx-compat
+  * max9x : add stereolabs ar0324 and max9295d zedx-compat
   * d4xx-compat : add backward compatible realsense2 multicam and multistream support ACPI PDATA
 
- -- ECI Maintainer <eci.maintainer@intel.com>  Tue, 08 Sep 2026 19:15:00 +0000
+ -- ECI Maintainer <eci.maintainer@intel.com>  Fri, 23 Oct 2026 12:46:00 +0000
 
-intel-mipi-gmsl-drivers (20260706-0) UNRELEASED; urgency=low
+intel-mipi-gmsl-drivers (20260907-0) UNRELEASED; urgency=low
 
-  * initial package based of Intel MIPI-CSI Camera Reference drivers [Release 2026 Q3.1](https://github.com/intel/Intel-MIPI-CSI-Camera-Reference-Driver/releases/tag/20260907_Q3.1)
+  * initial package based of Intel MIPI-CSI Camera Reference drivers [Release 2026 Q3.1](https://github.com/intel/Intel-MIPI-CSI-Camera-Reference-Driver/releases/tag/20261023_Q3.1)
 
  -- ECI Maintainer <eci.maintainer@intel.com>  Mon, 07 Sep 2026 15:13:00 +0000
 

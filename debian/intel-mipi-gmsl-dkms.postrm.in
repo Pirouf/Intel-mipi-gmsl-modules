@@ -63,11 +63,12 @@ case "$1" in
 	fi
 	;;
     upgrade|failed-upgrade|abort-install|abort-upgrade|disappear)
-	# avoid potential conflict with manually compiled dkms build
+	# avoid potential conflict with manually compiled dkms build.
+	# Keep /usr/src: old-postrm upgrade runs after the new version is
+	# unpacked, so /usr/src/$DKMS_PACKAGE_NAME-* holds the new sources.
 	if [ -d /var/lib/dkms/$DKMS_PACKAGE_NAME ]; then
 	    echo "clear /var/lib/dkms/$DKMS_PACKAGE_NAME" >&2
 	    rm -rf /var/lib/dkms/$DKMS_PACKAGE_NAME
-	    rm -rf /usr/src/$DKMS_PACKAGE_NAME-*
 	fi
 	;;
 
