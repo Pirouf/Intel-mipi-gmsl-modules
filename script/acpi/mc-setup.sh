@@ -246,7 +246,7 @@ capture_media_of_devices() {
 # Find the lowest "ISYS Capture N" index linked from a given CSI2 entity.
 # Reads media-ctl topology from stdin.
 capture_base_of_csi2() {
-    awk -v csi="$1" '
+awk -v csi="$1" '
         /^- entity / {
             n = ""
             if (match($0, /Intel IPU[0-9]+ ISYS Capture [0-9]+/)) {
