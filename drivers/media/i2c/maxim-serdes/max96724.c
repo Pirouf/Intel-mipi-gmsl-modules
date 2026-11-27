@@ -850,6 +850,9 @@ static int max96724_init_phy(struct max_des *des, struct max_des_phy *phy)
 	if (ret)
 		return ret;
 
+	dev_dbg(priv->dev, "set clock lane %u for PHY %u\n",
+		phy->mipi.clock_lane, phy->index);
+
 	/* Configure lane mapping. */
 	val = 0;
 	for (i = 0; i < num_hw_data_lanes ; i++) {
@@ -957,6 +960,46 @@ static int max96724_init_phy(struct max_des *des, struct max_des_phy *phy)
 	if (ret)
 		return ret;
 
+#if IS_ENABLED(CONFIG_KBOX_A151_REVA_HOOK)
+	/* Configure both DPLL D-PHY A and C at the same time */
+	if (!is_cphy && index == 0) {
+
+		dev_dbg(priv->dev, "%s: phy->index=%u, phy->mipi.num_data_lanes=%u (%s%s)\n",
+			__func__,
+			phy->index,
+			phy->mipi.num_data_lanes,
+			phy->index >= 2 ? "CKB" : "CKA",
+			phy->mipi.clock_lane == MAX96724_PHY1_ALT_CLOCK ? "ALT": "");
+
+		/* Put D-PHY DPLL0 block into reset. */
+		ret = regmap_clear_bits(priv->regmap, MAX96724_DPLL_0(1),
+					MAX96724_DPLL_0_CONFIG_SOFT_RST_N);
+		if (ret)
+			return ret;
+		/* Set D-PHY DPLL0 frequency. */
+		ret = regmap_update_bits(priv->regmap, MAX96724_BACKTOP22(1),
+					 MAX96724_BACKTOP22_PHY_CSI_TX_DPLL,
+					 FIELD_PREP(MAX96724_BACKTOP22_PHY_CSI_TX_DPLL,
+						    div_u64(dpll_freq, 100000000)));
+		if (ret)
+			return ret;
+
+		/* Enable D-PHY DPLL0 frequency. */
+		ret = regmap_set_bits(priv->regmap, MAX96724_BACKTOP22(1),
+				      MAX96724_BACKTOP22_PHY_CSI_TX_DPLL_EN);
+		if (ret)
+			return ret;
+
+		ret = regmap_set_bits(priv->regmap, MAX96724_MIPI_PHY0,
+					 MAX96724_MIPI_PHY0_FORCE_CSI_OUT_EN);
+		if (ret)
+			return ret;
+
+		/* Pull D-PHY DPLL0 block out of reset. */
+		return regmap_set_bits(priv->regmap, MAX96724_DPLL_0(1),
+				       MAX96724_DPLL_0_CONFIG_SOFT_RST_N);
+	}
+#endif
 	/* Set DPLL frequency. */
 	ret = regmap_update_bits(priv->regmap, MAX96724_BACKTOP22(index),
 				 MAX96724_BACKTOP22_PHY_CSI_TX_DPLL,
