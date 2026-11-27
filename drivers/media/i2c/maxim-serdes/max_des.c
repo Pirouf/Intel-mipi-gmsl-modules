@@ -3285,6 +3285,14 @@ static int max_des_find_phys_config(struct max_des_priv *priv)
 			if (!phy->enabled)
 				continue;
 
+			dev_dbg(priv->dev, "%s: phy->index=%u [mipi-lane/clock-lane=%u/%u] != cfg:lanes=%u (%s%s)\n",
+				__func__, phy->index,
+				phy->mipi.num_data_lanes,
+				phy->mipi.clock_lane,
+				config->lanes[j],
+				phy->index >= 2 ? "CKBP/N" : "CKAP/N",
+				config->clock_lane[j] == 5 ? " ALT": "");
+
 			if (phy->mipi.num_data_lanes <= config->lanes[j] &&
 			    phy->mipi.clock_lane == config->clock_lane[j])
 				continue;
