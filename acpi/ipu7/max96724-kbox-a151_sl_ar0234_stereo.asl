@@ -72,6 +72,10 @@ DefinitionBlock ("", "SSDT", 2, "", "IMG_IPU", 0x20261110)
     {
         Device (DES1)
         {
+            #define EXTERNAL_FRAME_SYNC 1
+            #define EXTERNAL_FRAME_FREQ_HZ 30
+            #define DESCH_SER_FSYNC_RX_ID 9
+
             // DES-level defines for DES1
             #define DES_PHY_TYPE 0
             #define DES_I2C_ADDR 0x0027
@@ -181,6 +185,17 @@ DefinitionBlock ("", "SSDT", 2, "", "IMG_IPU", 0x20261110)
             #undef DES_I2C_BUS
             #undef DES_PATH
             #undef DES_REF
-        }
+            #undef DES_PIPE_STR_AUTOSELECT
+            #undef DES_I2C_ALIAS_POOL
+#ifdef EXTERNAL_FRAME_SYNC
+            #undef EXTERNAL_FRAME_SYNC
+#endif
+#ifdef EXTERNAL_FRAME_FREQ_HZ
+            #undef EXTERNAL_FRAME_FREQ_HZ
+#endif
+#ifdef DESCH_SER_FSYNC_RX_ID
+            #undef DESCH_SER_FSYNC_RX_ID
+#endif
+       }
     }
 }
