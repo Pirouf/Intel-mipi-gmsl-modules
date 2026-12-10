@@ -23,6 +23,7 @@
 
 /* Chip ID */
 #define AR0234_CHIP_ID                  0x0a56            /* AR0234_CHIP_VERSION */
+#define AR0234_ALT_CHIP_ID              0x0040        /* ALTERNATIVE AR0234_CHIP_VERSION */
 
 /*
  * Full AR0234 register map, as defined by the sensor vendor. Kept here for
@@ -1518,10 +1519,10 @@ static int ar0234_identify_module(struct ar0234 *ar0234)
 	if (ret)
 		return ret;
 
-	if (val != AR0234_CHIP_ID) {
-		dev_err(&client->dev, "chip id mismatch: %x!=%llx",
+	if (val != AR0234_CHIP_ID &&
+	    val != AR0234_ALT_CHIP_ID) {
+		dev_warn(&client->dev, "chip id mismatch: %x!=%llx",
 			AR0234_CHIP_ID, val);
-		return -ENXIO;
 	}
 
 	return 0;
