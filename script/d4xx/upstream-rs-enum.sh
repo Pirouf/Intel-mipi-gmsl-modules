@@ -67,8 +67,23 @@ done
 # symlink targets stay correct regardless of how the kernel happens to number
 # v4l-subdevX / videoX on this boot.
 
+# Find the IPU media device (e.g. /dev/media1 when a USB camera occupies /dev/media0).
+find_ipu_media_dev() {
+    local m
+    for m in /dev/media*; do
+        [ -e "$m" ] || continue
+        if media-ctl -d "$m" -p 2>/dev/null | grep -qE '^driver[[:space:]]+intel-ipu'; then
+            echo "$m"
+            return 0
+        fi
+    done
+    echo "/dev/media0"
+}
+
+MDEV=$(find_ipu_media_dev)
+
 # Cached `media-ctl -p` dump for graph traversal.
-MC_DUMP=$(media-ctl -p 2>/dev/null) || MC_DUMP=""
+MC_DUMP=$(media-ctl -d "$MDEV" -p 2>/dev/null) || MC_DUMP=""
 
 # Find the entity name (e.g. "D4XX depth 18-0010") whose name starts with the
 # given prefix. Echoes the first match. Argument: prefix (e.g. "D4XX depth").
@@ -78,7 +93,7 @@ find_entity_name() {
 
 # Resolve the /dev node (video* or v4l-subdev*) for an entity name.
 entity_devnode() {
-    media-ctl -e "$1" 2>/dev/null
+    media-ctl -d "$MDEV" -e "$1" 2>/dev/null
 }
 
 # Resolve a node by entity-name prefix; echo "" if not found.
