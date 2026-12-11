@@ -33,7 +33,7 @@
  */
 #define AR0234_REG_CHIP_ID              CCI_REG16(0x3000) /* AR0234_REG_CHIP_VERSION */
 #define AR0234_REG_VTS                  CCI_REG16(0x300a) /* AR0234_REG_FRAME_LENGTH_LINES */
-#define AR0234_REG_HTS                  CCI_REG16(0x300c) /* AR0234_REG_FRAME_LENGTH_LINES */
+#define AR0234_REG_HTS                  CCI_REG16(0x300c) /* AR0234_REG_FRAME_LENGTH_PCK */
 #define AR0234_REG_MODE_SELECT          CCI_REG16(0x301a) /* AR0234_REG_RESET_REGISTER */
 #define AR0234_REG_REVISION_NUMBER      CCI_REG16(0x300e) /* AR0234_REG_REVISION_NUMBER */
 #define AR0234_REG_EXPOSURE             CCI_REG16(0x3012) /* AR0234_REG_COARSE_INT_TIME */
@@ -56,6 +56,32 @@
 #define AR0234_REG_TEST_PATTERN         CCI_REG16(0x0600) /* AR0234_REG_TEST_PATTERN */
 #define AR0234_GRR_SLAVE_SH_SYNC_MODE	BIT(8)
 #define AR0234_GRR_FRAME_START_MODE	BIT(5)
+#define AR0234_REG_FRAME_PREAMBLE       CCI_REG16(0x31b0) /* AR0234_REG_FRAME_PREAMBLE */
+#define AR0234_REG_OP_PIX_CLK_DIV       CCI_REG16(0x3036) /* AR0234_REG_OP_PIX_CLK_DIV */
+#define AR0234_REG_OP_SYS_CLK_DIV       CCI_REG16(0x3038) /* AR0234_REG_OP_SYS_CLK_DIV */
+#define AR0234_REG_DIGITAL_TEST         CCI_REG16(0x30b0) /* AR0234_REG_DIGITAL_TEST */
+#define AR0234_REG_LINE_PREAMBLE        CCI_REG16(0x31b2) /* AR0234_REG_LINE_PREAMBLE */
+#define AR0234_REG_MIPI_TIMING_0        CCI_REG16(0x31b4) /* AR0234_REG_MIPI_TIMING_0 */
+#define AR0234_REG_MIPI_TIMING_1        CCI_REG16(0x31b6) /* AR0234_REG_MIPI_TIMING_1 */
+#define AR0234_REG_MIPI_TIMING_2        CCI_REG16(0x31b8) /* AR0234_REG_MIPI_TIMING_2 */
+#define AR0234_REG_MIPI_TIMING_3        CCI_REG16(0x31ba) /* AR0234_REG_MIPI_TIMING_3 */
+#define AR0234_REG_MIPI_TIMING_4        CCI_REG16(0x31bc) /* AR0234_REG_MIPI_TIMING_4 */
+#define AR0234_REG_MIPI_CNTRL           CCI_REG16(0x3354) /* AR0234_REG_MIPI_CNTRL */
+#define AR0234_REG_COMPANDING           CCI_REG16(0x31d0) /* AR0234_REG_COMPANDING */
+#define AR0234_REG_Y_ADDR_START         CCI_REG16(0x3002) /* AR0234_REG_Y_ADDR_START */
+#define AR0234_REG_X_ADDR_START         CCI_REG16(0x3004) /* AR0234_REG_X_ADDR_START */
+#define AR0234_REG_Y_ADDR_END           CCI_REG16(0x3006) /* AR0234_REG_Y_ADDR_END */
+#define AR0234_REG_X_ADDR_END           CCI_REG16(0x3008) /* AR0234_REG_X_ADDR_END */
+#define AR0234_REG_X_ODD_INC            CCI_REG16(0x30a2) /* AR0234_REG_X_ODD_INC */
+#define AR0234_REG_Y_ODD_INC            CCI_REG16(0x30a0) /* AR0234_REG_Y_ODD_INC */
+#define AR0234_REG_SMIA_TEST            CCI_REG16(0x3064) /* AR0234_REG_SMIA_TEST */
+#define AR0234_REG_DIGITAL_CTRL_1       CCI_REG16(0x3786) /* AR0234_REG_DIGITAL_CTRL_1 */
+#define AR0234_REG_SEQ_DATA_PORT        CCI_REG16(0x3086) /* AR0234_REG_SEQ_DATA_PORT */
+#define AR0234_REG_SEQ_CTRL_PORT        CCI_REG16(0x3088) /* AR0234_REG_SEQ_CTRL_PORT */
+#define AR0234_REG_NOISE_PEDESTAL       CCI_REG16(0x30fe) /* AR0234_REG_NOISE_PEDESTAL */
+#define AR0234_REG_DATA_FORMAT_BITS     CCI_REG16(0x31ac) /* AR0234_REG_DATA_FORMAT_BITS */
+#define AR0234_REG_DATAPATH_SELECT      CCI_REG16(0x306e) /* AR0234_REG_DATAPATH_SELECT */
+#define AR0234_REG_OPERATION_MODE_CTRL  CCI_REG16(0x3082) /* AR0234_REG_OPERATION_MODE_CTRL */
 
 /* Exposure control */
 #define AR0234_EXPOSURE_MIN             0
@@ -172,7 +198,7 @@ static const struct cci_reg_sequence ar0234_common_ddc_mode_regs[] = {
 	{ CCI_REG16(0x3f4e), 0x121f }, /* DDC Threshold 2: Single-pixel defect correction limit */
 	{ CCI_REG16(0x3f50), 0x0b81 }, /* DDC Edge Detector: Edge detection threshold for 1D-DDC */
 	{ CCI_REG16(0x31e0), 0x0003 }, /* PIX_DEF_ID: enable 1D defect & edge correction */
-	{ CCI_REG16(0x30b0), 0x0028 }, /* DIGITAL_TEST: Context A, Color Bayer mode, PLL enabled */
+	{ AR0234_REG_DIGITAL_TEST, 0x0028 }, /* DIGITAL_TEST: Context A, Color Bayer mode, PLL enabled */
 };
 
 /*
@@ -180,242 +206,242 @@ static const struct cci_reg_sequence ar0234_common_ddc_mode_regs[] = {
  * Target RAM Address: 0x000 (Halts sequencer during program write).
  */
 static const struct cci_reg_sequence ar0234_common_seq_microcode_regs[] = {
-	{ CCI_REG16(0x3088), 0x8000 }, /* SEQ_CTRL_PORT: halt sequencer, set write ptr 0x000 */
-	{ CCI_REG16(0x3086), 0xc1ae }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x000 */
-	{ CCI_REG16(0x3086), 0x327f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x001 */
-	{ CCI_REG16(0x3086), 0x5780 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x002 */
-	{ CCI_REG16(0x3086), 0x272f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x003 */
-	{ CCI_REG16(0x3086), 0x7416 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x004 */
-	{ CCI_REG16(0x3086), 0x7e13 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x005 */
-	{ CCI_REG16(0x3086), 0x8000 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x006 */
-	{ CCI_REG16(0x3086), 0x307e }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x007 */
-	{ CCI_REG16(0x3086), 0xff80 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x008 */
-	{ CCI_REG16(0x3086), 0x20c3 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x009 */
-	{ CCI_REG16(0x3086), 0xb00e }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x00A */
-	{ CCI_REG16(0x3086), 0x8190 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x00B */
-	{ CCI_REG16(0x3086), 0x1643 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x00C */
-	{ CCI_REG16(0x3086), 0x1651 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x00D */
-	{ CCI_REG16(0x3086), 0x9d3e }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x00E */
-	{ CCI_REG16(0x3086), 0x9545 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x00F */
-	{ CCI_REG16(0x3086), 0x2209 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x010 */
-	{ CCI_REG16(0x3086), 0x3781 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x011 */
-	{ CCI_REG16(0x3086), 0x9016 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x012 */
-	{ CCI_REG16(0x3086), 0x4316 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x013 */
-	{ CCI_REG16(0x3086), 0x7f90 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x014 */
-	{ CCI_REG16(0x3086), 0x8000 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x015 */
-	{ CCI_REG16(0x3086), 0x387f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x016 */
-	{ CCI_REG16(0x3086), 0x1380 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x017 */
-	{ CCI_REG16(0x3086), 0x233b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x018 */
-	{ CCI_REG16(0x3086), 0x7f93 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x019 */
-	{ CCI_REG16(0x3086), 0x4502 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x01A */
-	{ CCI_REG16(0x3086), 0x8000 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x01B */
-	{ CCI_REG16(0x3086), 0x7fb0 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x01C */
-	{ CCI_REG16(0x3086), 0x8d66 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x01D */
-	{ CCI_REG16(0x3086), 0x7f90 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x01E */
-	{ CCI_REG16(0x3086), 0x8192 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x01F */
-	{ CCI_REG16(0x3086), 0x3c16 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x020 */
-	{ CCI_REG16(0x3086), 0x357f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x021 */
-	{ CCI_REG16(0x3086), 0x9345 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x022 */
-	{ CCI_REG16(0x3086), 0x0280 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x023 */
-	{ CCI_REG16(0x3086), 0x007f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x024 */
-	{ CCI_REG16(0x3086), 0xb08d }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x025 */
-	{ CCI_REG16(0x3086), 0x667f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x026 */
-	{ CCI_REG16(0x3086), 0x9081 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x027 */
-	{ CCI_REG16(0x3086), 0x8237 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x028 */
-	{ CCI_REG16(0x3086), 0x4502 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x029 */
-	{ CCI_REG16(0x3086), 0x3681 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x02A */
-	{ CCI_REG16(0x3086), 0x8044 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x02B */
-	{ CCI_REG16(0x3086), 0x1631 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x02C */
-	{ CCI_REG16(0x3086), 0x4374 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x02D */
-	{ CCI_REG16(0x3086), 0x1678 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x02E */
-	{ CCI_REG16(0x3086), 0x7b7d }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x02F */
-	{ CCI_REG16(0x3086), 0x4502 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x030 */
-	{ CCI_REG16(0x3086), 0x450a }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x031 */
-	{ CCI_REG16(0x3086), 0x7e12 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x032 */
-	{ CCI_REG16(0x3086), 0x8180 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x033 */
-	{ CCI_REG16(0x3086), 0x377f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x034 */
-	{ CCI_REG16(0x3086), 0x1045 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x035 */
-	{ CCI_REG16(0x3086), 0x0a0e }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x036 */
-	{ CCI_REG16(0x3086), 0x7fd4 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x037 */
-	{ CCI_REG16(0x3086), 0x8024 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x038 */
-	{ CCI_REG16(0x3086), 0x0e82 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x039 */
-	{ CCI_REG16(0x3086), 0x9cc2 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x03A */
-	{ CCI_REG16(0x3086), 0xafa8 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x03B */
-	{ CCI_REG16(0x3086), 0xaa03 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x03C */
-	{ CCI_REG16(0x3086), 0x430d }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x03D */
-	{ CCI_REG16(0x3086), 0x2d46 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x03E */
-	{ CCI_REG16(0x3086), 0x4316 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x03F */
-	{ CCI_REG16(0x3086), 0x5f16 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x040 */
-	{ CCI_REG16(0x3086), 0x530d }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x041 */
-	{ CCI_REG16(0x3086), 0x1660 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x042 */
-	{ CCI_REG16(0x3086), 0x401e }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x043 */
-	{ CCI_REG16(0x3086), 0x2904 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x044 */
-	{ CCI_REG16(0x3086), 0x2984 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x045 */
-	{ CCI_REG16(0x3086), 0x81e7 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x046 */
-	{ CCI_REG16(0x3086), 0x816f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x047 */
-	{ CCI_REG16(0x3086), 0x1706 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x048 */
-	{ CCI_REG16(0x3086), 0x81e7 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x049 */
-	{ CCI_REG16(0x3086), 0x7f81 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x04A */
-	{ CCI_REG16(0x3086), 0x5c0d }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x04B */
-	{ CCI_REG16(0x3086), 0x5754 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x04C */
-	{ CCI_REG16(0x3086), 0x495f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x04D */
-	{ CCI_REG16(0x3086), 0x5305 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x04E */
-	{ CCI_REG16(0x3086), 0x5307 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x04F */
-	{ CCI_REG16(0x3086), 0x4d2b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x050 */
-	{ CCI_REG16(0x3086), 0xf810 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x051 */
-	{ CCI_REG16(0x3086), 0x164c }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x052 */
-	{ CCI_REG16(0x3086), 0x0755 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x053 */
-	{ CCI_REG16(0x3086), 0x562b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x054 */
-	{ CCI_REG16(0x3086), 0xb82b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x055 */
-	{ CCI_REG16(0x3086), 0x984e }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x056 */
-	{ CCI_REG16(0x3086), 0x1129 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x057 */
-	{ CCI_REG16(0x3086), 0x9460 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x058 */
-	{ CCI_REG16(0x3086), 0x5c09 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x059 */
-	{ CCI_REG16(0x3086), 0x5c1b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x05A */
-	{ CCI_REG16(0x3086), 0x4002 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x05B */
-	{ CCI_REG16(0x3086), 0x4500 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x05C */
-	{ CCI_REG16(0x3086), 0x4580 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x05D */
-	{ CCI_REG16(0x3086), 0x29b6 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x05E */
-	{ CCI_REG16(0x3086), 0x7f80 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x05F */
-	{ CCI_REG16(0x3086), 0x4004 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x060 */
-	{ CCI_REG16(0x3086), 0x7f88 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x061 */
-	{ CCI_REG16(0x3086), 0x4109 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x062 */
-	{ CCI_REG16(0x3086), 0x5c0b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x063 */
-	{ CCI_REG16(0x3086), 0x29b2 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x064 */
-	{ CCI_REG16(0x3086), 0x4115 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x065 */
-	{ CCI_REG16(0x3086), 0x5c03 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x066 */
-	{ CCI_REG16(0x3086), 0x4105 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x067 */
-	{ CCI_REG16(0x3086), 0x5f2b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x068 */
-	{ CCI_REG16(0x3086), 0x902b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x069 */
-	{ CCI_REG16(0x3086), 0x8081 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x06A */
-	{ CCI_REG16(0x3086), 0x6f40 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x06B */
-	{ CCI_REG16(0x3086), 0x1041 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x06C */
-	{ CCI_REG16(0x3086), 0x0160 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x06D */
-	{ CCI_REG16(0x3086), 0x29a2 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x06E */
-	{ CCI_REG16(0x3086), 0x29a3 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x06F */
-	{ CCI_REG16(0x3086), 0x5f4d }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x070 */
-	{ CCI_REG16(0x3086), 0x1c17 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x071 */
-	{ CCI_REG16(0x3086), 0x0281 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x072 */
-	{ CCI_REG16(0x3086), 0xe729 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x073 */
-	{ CCI_REG16(0x3086), 0x8345 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x074 */
-	{ CCI_REG16(0x3086), 0x8840 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x075 */
-	{ CCI_REG16(0x3086), 0x0f7f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x076 */
-	{ CCI_REG16(0x3086), 0x8a40 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x077 */
-	{ CCI_REG16(0x3086), 0x2345 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x078 */
-	{ CCI_REG16(0x3086), 0x8024 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x079 */
-	{ CCI_REG16(0x3086), 0x4008 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x07A */
-	{ CCI_REG16(0x3086), 0x7f88 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x07B */
-	{ CCI_REG16(0x3086), 0x5d29 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x07C */
-	{ CCI_REG16(0x3086), 0x9288 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x07D */
-	{ CCI_REG16(0x3086), 0x102b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x07E */
-	{ CCI_REG16(0x3086), 0x0489 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x07F */
-	{ CCI_REG16(0x3086), 0x165c }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x080 */
-	{ CCI_REG16(0x3086), 0x4386 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x081 */
-	{ CCI_REG16(0x3086), 0x170b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x082 */
-	{ CCI_REG16(0x3086), 0x5c03 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x083 */
-	{ CCI_REG16(0x3086), 0x8a48 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x084 */
-	{ CCI_REG16(0x3086), 0x4d4e }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x085 */
-	{ CCI_REG16(0x3086), 0x2b80 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x086 */
-	{ CCI_REG16(0x3086), 0x4c09 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x087 */
-	{ CCI_REG16(0x3086), 0x4119 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x088 */
-	{ CCI_REG16(0x3086), 0x816f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x089 */
-	{ CCI_REG16(0x3086), 0x4110 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x08A */
-	{ CCI_REG16(0x3086), 0x4001 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x08B */
-	{ CCI_REG16(0x3086), 0x6029 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x08C */
-	{ CCI_REG16(0x3086), 0x8229 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x08D */
-	{ CCI_REG16(0x3086), 0x8329 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x08E */
-	{ CCI_REG16(0x3086), 0x435c }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x08F */
-	{ CCI_REG16(0x3086), 0x055f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x090 */
-	{ CCI_REG16(0x3086), 0x4d1c }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x091 */
-	{ CCI_REG16(0x3086), 0x81e7 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x092 */
-	{ CCI_REG16(0x3086), 0x4502 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x093 */
-	{ CCI_REG16(0x3086), 0x8180 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x094 */
-	{ CCI_REG16(0x3086), 0x7f80 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x095 */
-	{ CCI_REG16(0x3086), 0x410a }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x096 */
-	{ CCI_REG16(0x3086), 0x9144 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x097 */
-	{ CCI_REG16(0x3086), 0x1609 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x098 */
-	{ CCI_REG16(0x3086), 0x2fc3 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x099 */
-	{ CCI_REG16(0x3086), 0xb130 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x09A */
-	{ CCI_REG16(0x3086), 0xc3b1 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x09B */
-	{ CCI_REG16(0x3086), 0x0343 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x09C */
-	{ CCI_REG16(0x3086), 0x164a }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x09D */
-	{ CCI_REG16(0x3086), 0x0a43 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x09E */
-	{ CCI_REG16(0x3086), 0x160b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x09F */
-	{ CCI_REG16(0x3086), 0x4316 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0A0 */
-	{ CCI_REG16(0x3086), 0x8f43 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0A1 */
-	{ CCI_REG16(0x3086), 0x1690 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0A2 */
-	{ CCI_REG16(0x3086), 0x4316 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0A3 */
-	{ CCI_REG16(0x3086), 0x7f81 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0A4 */
-	{ CCI_REG16(0x3086), 0x450a }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0A5 */
-	{ CCI_REG16(0x3086), 0x410f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0A6 */
-	{ CCI_REG16(0x3086), 0x7f83 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0A7 */
-	{ CCI_REG16(0x3086), 0x5d29 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0A8 */
-	{ CCI_REG16(0x3086), 0x4488 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0A9 */
-	{ CCI_REG16(0x3086), 0x102b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0AA */
-	{ CCI_REG16(0x3086), 0x0453 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0AB */
-	{ CCI_REG16(0x3086), 0x0d40 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0AC */
-	{ CCI_REG16(0x3086), 0x2345 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0AD */
-	{ CCI_REG16(0x3086), 0x0240 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0AE */
-	{ CCI_REG16(0x3086), 0x087f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0AF */
-	{ CCI_REG16(0x3086), 0x8053 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0B0 */
-	{ CCI_REG16(0x3086), 0x0d89 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0B1 */
-	{ CCI_REG16(0x3086), 0x165c }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0B2 */
-	{ CCI_REG16(0x3086), 0x4586 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0B3 */
-	{ CCI_REG16(0x3086), 0x170b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0B4 */
-	{ CCI_REG16(0x3086), 0x5c05 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0B5 */
-	{ CCI_REG16(0x3086), 0x8a60 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0B6 */
-	{ CCI_REG16(0x3086), 0x4b91 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0B7 */
-	{ CCI_REG16(0x3086), 0x4416 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0B8 */
-	{ CCI_REG16(0x3086), 0x09c1 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0B9 */
-	{ CCI_REG16(0x3086), 0x2ca9 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0BA */
-	{ CCI_REG16(0x3086), 0xab30 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0BB */
-	{ CCI_REG16(0x3086), 0x51b3 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0BC */
-	{ CCI_REG16(0x3086), 0x3d5a }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0BD */
-	{ CCI_REG16(0x3086), 0x7e3d }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0BE */
-	{ CCI_REG16(0x3086), 0x7e19 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0BF */
-	{ CCI_REG16(0x3086), 0x8000 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0C0 */
-	{ CCI_REG16(0x3086), 0x8b1f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0C1 */
-	{ CCI_REG16(0x3086), 0x2a1f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0C2 */
-	{ CCI_REG16(0x3086), 0x83a2 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0C3 */
-	{ CCI_REG16(0x3086), 0x7516 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0C4 */
-	{ CCI_REG16(0x3086), 0xad33 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0C5 */
-	{ CCI_REG16(0x3086), 0x450a }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0C6 */
-	{ CCI_REG16(0x3086), 0x7f53 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0C7 */
-	{ CCI_REG16(0x3086), 0x8023 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0C8 */
-	{ CCI_REG16(0x3086), 0x8c66 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0C9 */
-	{ CCI_REG16(0x3086), 0x7f13 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0CA */
-	{ CCI_REG16(0x3086), 0x8184 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0CB */
-	{ CCI_REG16(0x3086), 0x1481 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0CC */
-	{ CCI_REG16(0x3086), 0x8031 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0CD */
-	{ CCI_REG16(0x3086), 0x3d64 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0CE */
-	{ CCI_REG16(0x3086), 0x452a }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0CF */
-	{ CCI_REG16(0x3086), 0x9451 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0D0 */
-	{ CCI_REG16(0x3086), 0x9e96 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0D1 */
-	{ CCI_REG16(0x3086), 0x3d2b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0D2 */
-	{ CCI_REG16(0x3086), 0x3d1b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0D3 */
-	{ CCI_REG16(0x3086), 0x529f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0D4 */
-	{ CCI_REG16(0x3086), 0x0e3d }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0D5 */
-	{ CCI_REG16(0x3086), 0x083d }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0D6 */
-	{ CCI_REG16(0x3086), 0x167e }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0D7 */
-	{ CCI_REG16(0x3086), 0x307e }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0D8 */
-	{ CCI_REG16(0x3086), 0x1175 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0D9 */
-	{ CCI_REG16(0x3086), 0x163e }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0DA */
-	{ CCI_REG16(0x3086), 0x970e }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0DB */
-	{ CCI_REG16(0x3086), 0x82b2 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0DC */
-	{ CCI_REG16(0x3086), 0x3d7f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0DD */
-	{ CCI_REG16(0x3086), 0xac3e }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0DE */
-	{ CCI_REG16(0x3086), 0x4502 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0DF */
-	{ CCI_REG16(0x3086), 0x7e11 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0E0 */
-	{ CCI_REG16(0x3086), 0x7fd0 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0E1 */
-	{ CCI_REG16(0x3086), 0x8000 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0E2 */
-	{ CCI_REG16(0x3086), 0x8c66 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0E3 */
-	{ CCI_REG16(0x3086), 0x7f90 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0E4 */
-	{ CCI_REG16(0x3086), 0x8194 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0E5 */
-	{ CCI_REG16(0x3086), 0x3f44 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0E6 */
-	{ CCI_REG16(0x3086), 0x1681 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0E7 */
-	{ CCI_REG16(0x3086), 0x8416 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0E8 */
-	{ CCI_REG16(0x3086), 0x2c2c }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0E9 */
-	{ CCI_REG16(0x3086), 0x2c2c }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0EA */
+	{ AR0234_REG_SEQ_CTRL_PORT, 0x8000 }, /* SEQ_CTRL_PORT: halt sequencer, set write ptr 0x000 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0xc1ae }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x000 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x327f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x001 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x5780 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x002 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x272f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x003 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x7416 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x004 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x7e13 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x005 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8000 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x006 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x307e }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x007 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0xff80 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x008 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x20c3 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x009 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0xb00e }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x00A */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8190 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x00B */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x1643 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x00C */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x1651 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x00D */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x9d3e }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x00E */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x9545 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x00F */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x2209 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x010 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x3781 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x011 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x9016 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x012 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4316 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x013 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x7f90 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x014 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8000 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x015 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x387f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x016 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x1380 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x017 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x233b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x018 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x7f93 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x019 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4502 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x01A */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8000 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x01B */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x7fb0 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x01C */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8d66 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x01D */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x7f90 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x01E */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8192 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x01F */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x3c16 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x020 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x357f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x021 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x9345 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x022 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x0280 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x023 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x007f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x024 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0xb08d }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x025 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x667f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x026 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x9081 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x027 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8237 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x028 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4502 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x029 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x3681 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x02A */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8044 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x02B */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x1631 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x02C */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4374 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x02D */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x1678 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x02E */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x7b7d }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x02F */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4502 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x030 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x450a }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x031 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x7e12 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x032 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8180 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x033 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x377f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x034 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x1045 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x035 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x0a0e }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x036 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x7fd4 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x037 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8024 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x038 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x0e82 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x039 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x9cc2 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x03A */
+	{ AR0234_REG_SEQ_DATA_PORT, 0xafa8 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x03B */
+	{ AR0234_REG_SEQ_DATA_PORT, 0xaa03 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x03C */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x430d }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x03D */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x2d46 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x03E */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4316 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x03F */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x5f16 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x040 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x530d }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x041 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x1660 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x042 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x401e }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x043 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x2904 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x044 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x2984 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x045 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x81e7 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x046 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x816f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x047 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x1706 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x048 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x81e7 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x049 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x7f81 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x04A */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x5c0d }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x04B */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x5754 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x04C */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x495f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x04D */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x5305 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x04E */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x5307 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x04F */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4d2b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x050 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0xf810 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x051 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x164c }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x052 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x0755 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x053 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x562b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x054 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0xb82b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x055 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x984e }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x056 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x1129 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x057 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x9460 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x058 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x5c09 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x059 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x5c1b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x05A */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4002 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x05B */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4500 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x05C */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4580 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x05D */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x29b6 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x05E */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x7f80 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x05F */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4004 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x060 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x7f88 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x061 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4109 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x062 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x5c0b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x063 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x29b2 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x064 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4115 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x065 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x5c03 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x066 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4105 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x067 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x5f2b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x068 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x902b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x069 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8081 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x06A */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x6f40 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x06B */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x1041 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x06C */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x0160 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x06D */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x29a2 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x06E */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x29a3 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x06F */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x5f4d }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x070 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x1c17 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x071 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x0281 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x072 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0xe729 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x073 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8345 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x074 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8840 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x075 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x0f7f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x076 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8a40 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x077 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x2345 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x078 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8024 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x079 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4008 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x07A */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x7f88 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x07B */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x5d29 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x07C */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x9288 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x07D */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x102b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x07E */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x0489 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x07F */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x165c }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x080 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4386 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x081 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x170b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x082 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x5c03 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x083 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8a48 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x084 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4d4e }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x085 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x2b80 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x086 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4c09 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x087 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4119 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x088 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x816f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x089 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4110 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x08A */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4001 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x08B */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x6029 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x08C */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8229 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x08D */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8329 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x08E */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x435c }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x08F */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x055f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x090 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4d1c }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x091 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x81e7 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x092 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4502 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x093 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8180 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x094 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x7f80 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x095 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x410a }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x096 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x9144 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x097 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x1609 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x098 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x2fc3 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x099 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0xb130 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x09A */
+	{ AR0234_REG_SEQ_DATA_PORT, 0xc3b1 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x09B */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x0343 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x09C */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x164a }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x09D */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x0a43 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x09E */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x160b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x09F */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4316 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0A0 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8f43 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0A1 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x1690 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0A2 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4316 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0A3 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x7f81 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0A4 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x450a }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0A5 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x410f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0A6 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x7f83 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0A7 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x5d29 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0A8 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4488 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0A9 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x102b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0AA */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x0453 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0AB */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x0d40 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0AC */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x2345 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0AD */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x0240 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0AE */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x087f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0AF */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8053 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0B0 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x0d89 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0B1 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x165c }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0B2 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4586 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0B3 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x170b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0B4 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x5c05 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0B5 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8a60 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0B6 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4b91 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0B7 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4416 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0B8 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x09c1 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0B9 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x2ca9 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0BA */
+	{ AR0234_REG_SEQ_DATA_PORT, 0xab30 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0BB */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x51b3 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0BC */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x3d5a }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0BD */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x7e3d }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0BE */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x7e19 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0BF */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8000 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0C0 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8b1f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0C1 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x2a1f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0C2 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x83a2 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0C3 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x7516 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0C4 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0xad33 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0C5 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x450a }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0C6 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x7f53 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0C7 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8023 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0C8 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8c66 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0C9 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x7f13 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0CA */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8184 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0CB */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x1481 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0CC */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8031 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0CD */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x3d64 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0CE */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x452a }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0CF */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x9451 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0D0 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x9e96 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0D1 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x3d2b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0D2 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x3d1b }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0D3 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x529f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0D4 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x0e3d }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0D5 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x083d }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0D6 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x167e }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0D7 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x307e }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0D8 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x1175 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0D9 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x163e }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0DA */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x970e }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0DB */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x82b2 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0DC */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x3d7f }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0DD */
+	{ AR0234_REG_SEQ_DATA_PORT, 0xac3e }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0DE */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x4502 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0DF */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x7e11 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0E0 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x7fd0 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0E1 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8000 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0E2 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8c66 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0E3 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x7f90 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0E4 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8194 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0E5 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x3f44 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0E6 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x1681 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0E7 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x8416 }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0E8 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x2c2c }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0E9 */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x2c2c }, /* SEQ_DATA_PORT: Write Sequencer Instruction Word 0x0EA */
 };
 
 /*
@@ -425,39 +451,39 @@ static const struct cci_reg_sequence ar0234_common_seq_microcode_regs[] = {
  */
 static const struct cci_reg_sequence mode_1280x960_30fps_10bit_2lane_timing[] = {
 	/* Phase-Locked Loop (PLL) & System Clock Dividers */
-	{ CCI_REG16(0x302a), 0x0005 }, /* VT_PIX_CLK_DIV = 5: Pixel clock divisor */
-	{ CCI_REG16(0x302c), 0x0001 }, /* VT_SYS_CLK_DIV = 1: System clock divisor */
-	{ CCI_REG16(0x302e), 0x0003 }, /* PRE_PLL_CLK_DIV = 3: pre-PLL clock divider */
-	{ CCI_REG16(0x3030), 0x0032 }, /* PLL_MULTIPLIER = 50: PLL frequency multiplier (2M=50) */
-	{ CCI_REG16(0x3036), 0x000a }, /* OP_PIX_CLK_DIV = 10: Output pixel clock divisor */
-	{ CCI_REG16(0x3038), 0x0001 }, /* OP_SYS_CLK_DIV = 1: Output system clock divisor */
-	{ CCI_REG16(0x30b0), 0x0028 }, /* DIGITAL_TEST: Re-verify PLL complete bypass disabled */
+	{ AR0234_REG_VT_PIX_CLK_DIV, 0x0005 }, /* VT_PIX_CLK_DIV = 5 */
+	{ AR0234_REG_VT_SYS_CLK_DIV, 0x0001 }, /* VT_SYS_CLK_DIV = 1 */
+	{ AR0234_REG_PRE_PLL_CLK_DIV, 0x0003 }, /* PRE_PLL_CLK_DIV = 3 */
+	{ AR0234_REG_PLL_MULTIPLIER, 0x0032 }, /* PLL_MULTIPLIER = 50 */
+	{ AR0234_REG_OP_PIX_CLK_DIV, 0x000a }, /* OP_PIX_CLK_DIV = 10 */
+	{ AR0234_REG_OP_SYS_CLK_DIV, 0x0001 }, /* OP_SYS_CLK_DIV = 1 */
+	{ AR0234_REG_DIGITAL_TEST, 0x0028 }, /* DIGITAL_TEST */
 
 	/* MIPI CSI-2 Protocol & D-PHY Physical Layer Timing */
-	{ CCI_REG16(0x31b0), 0x0082 }, /* FRAME_PREAMBLE = 130: MIPI frame-start delay */
-	{ CCI_REG16(0x31b2), 0x005c }, /* LINE_PREAMBLE = 92: MIPI line header delay */
-	{ CCI_REG16(0x31b4), 0x5248 }, /* MIPI_TIMING_0: T_HS_PREPARE, T_HS_TRAIL, T_CLK_TRAIL */
-	{ CCI_REG16(0x31b6), 0x3257 }, /* MIPI_TIMING_1: T_CLK_PREPARE, T_HS_EXIT */
-	{ CCI_REG16(0x31b8), 0x904b }, /* MIPI_TIMING_2: T_BGAP, T_CLK_PRE, T_CLK_POST */
-	{ CCI_REG16(0x31ba), 0x030b }, /* MIPI_TIMING_3: T_LPX, T_WAKE_UP */
-	{ CCI_REG16(0x31bc), 0x8e09 }, /* MIPI_TIMING_4: Continuous clock enable & T_INIT */
-	{ CCI_REG16(0x3354), 0x002b }, /* MIPI_CNTRL = 0x002B: Set MIPI Data Type to RAW10 */
-	{ CCI_REG16(0x31d0), 0x0000 }, /* COMPANDING = 0: Uncompressed RAW10 transmission */
-	{ CCI_REG16(0x31ae), 0x0204 }, /* SERIAL_FORMAT = 0x0204: Initial lane configuration */
+	{ AR0234_REG_FRAME_PREAMBLE, 0x0082 }, /* FRAME_PREAMBLE = 130 */
+	{ AR0234_REG_LINE_PREAMBLE, 0x005c }, /* LINE_PREAMBLE = 92 */
+	{ AR0234_REG_MIPI_TIMING_0, 0x5248 }, /* MIPI_TIMING_0 = 21064 */
+	{ AR0234_REG_MIPI_TIMING_1, 0x3257 }, /* MIPI_TIMING_1 = 12887 */
+	{ AR0234_REG_MIPI_TIMING_2, 0x904b }, /* MIPI_TIMING_2 = 36939 */
+	{ AR0234_REG_MIPI_TIMING_3, 0x030b }, /* MIPI_TIMING_3 = 779 */
+	{ AR0234_REG_MIPI_TIMING_4, 0x8e09 }, /* MIPI_TIMING_4 = 36361 */
+	{ AR0234_REG_MIPI_CNTRL, 0x002b }, /* MIPI_CNTRL = 0x002B: Set MIPI Data Type to RAW10 */
+	{ AR0234_REG_COMPANDING, 0x0000 }, /* COMPANDING = 0: Uncompressed RAW10 transmission */
+	{ AR0234_REG_SERIAL_FORMAT, 0x0204 }, /* SERIAL_FORMAT = 0x0204: Initial lane configuration */
 
 	/* Window Geometry, Active Resolution & Framing Timing: 1280 (H) x 960 (V) */
-	{ CCI_REG16(0x3002), 0x0080 }, /* Y_ADDR_START = 128: First active row index */
-	{ CCI_REG16(0x3004), 0x0148 }, /* X_ADDR_START = 328: First active column index */
-	{ CCI_REG16(0x3006), 0x043f }, /* Y_ADDR_END = 1087 (960-line active height) */
-	{ CCI_REG16(0x3008), 0x0647 }, /* X_ADDR_END = 1607 (1280-pixel active width) */
-	{ CCI_REG16(0x3064), 0x1802 }, /* SMIA_TEST: Production datapath verification mode */
-	{ CCI_REG16(0x300a), 0x04c4 }, /* FRAME_LENGTH_LINES = 1220: total frame height */
-	{ CCI_REG16(0x300c), 0x04c4 }, /* LINE_LENGTH_PCK = 1220: line width in pixel clocks */
-	{ CCI_REG16(0x30a2), 0x0001 }, /* X_ODD_INC = 1: No horizontal skipping (1x subsampling) */
-	{ CCI_REG16(0x30a6), 0x0001 }, /* Y_ODD_INC = 1: No vertical skipping (1x subsampling) */
-	{ CCI_REG16(0x3012), 0x010c }, /* COARSE_INTEGRATION_TIME = 268 lines exposure */
-	{ CCI_REG16(0x3786), 0x0006 }, /* DIGITAL_CTRL_1: LSB alignment & gain buffering control */
-	{ CCI_REG16(0x31ae), 0x0202 }, /* SERIAL_FORMAT = 0x0202: 2-lane MIPI CSI-2 mode */
+	{ AR0234_REG_Y_ADDR_START, 0x0080 }, /* Y_ADDR_START = 128 */
+	{ AR0234_REG_X_ADDR_START, 0x0148 }, /* X_ADDR_START = 328 */
+	{ AR0234_REG_Y_ADDR_END, 0x043f }, /* Y_ADDR_END = 1087 */
+	{ AR0234_REG_X_ADDR_END, 0x0647 }, /* X_ADDR_END = 1607 */
+	{ AR0234_REG_SMIA_TEST, 0x1802 }, /* SMIA_TEST: Production datapath verification mode */
+	{ AR0234_REG_VTS, 0x04c4 }, /* FRAME_LENGTH_LINES = 1220 */
+	{ AR0234_REG_HTS, 0x04c4 }, /* LINE_LENGTH_PCK = 1220 */
+	{ AR0234_REG_X_ODD_INC, 0x0001 }, /* X_ODD_INC = 1 */
+	{ AR0234_REG_Y_ODD_INC, 0x0001 }, /* Y_ODD_INC = 1 */
+	{ AR0234_REG_EXPOSURE, 0x010c }, /* COARSE_INTEGRATION_TIME = 268 */
+	{ AR0234_REG_DIGITAL_CTRL_1, 0x0006 }, /* DIGITAL_CTRL_1 (reused tuning) */
+	{ AR0234_REG_SERIAL_FORMAT, 0x0202 }, /* SERIAL_FORMAT = 514 (final, 2-lane) */
 };
 
 /*
@@ -467,44 +493,44 @@ static const struct cci_reg_sequence mode_1280x960_30fps_10bit_2lane_timing[] = 
  */
 static const struct cci_reg_sequence mode_1920x1200_60fps_10bit_2lane_timing[] = {
 	/* Phase-Locked Loop (PLL) & System Clock Dividers */
-	{ CCI_REG16(0x302a), 0x0005 }, /* VT_PIX_CLK_DIV = 5 */
-	{ CCI_REG16(0x302c), 0x0001 }, /* VT_SYS_CLK_DIV = 1 */
-	{ CCI_REG16(0x302e), 0x0003 }, /* PRE_PLL_CLK_DIV = 3 */
-	{ CCI_REG16(0x3030), 0x0032 }, /* PLL_MULTIPLIER = 50 */
-	{ CCI_REG16(0x3036), 0x000a }, /* OP_PIX_CLK_DIV = 10 */
-	{ CCI_REG16(0x3038), 0x0001 }, /* OP_SYS_CLK_DIV = 1 */
-	{ CCI_REG16(0x30b0), 0x0028 }, /* DIGITAL_TEST (matches gain-commit value below) */
+	{ AR0234_REG_VT_PIX_CLK_DIV, 0x0005 }, /* VT_PIX_CLK_DIV = 5 */
+	{ AR0234_REG_VT_SYS_CLK_DIV, 0x0001 }, /* VT_SYS_CLK_DIV = 1 */
+	{ AR0234_REG_PRE_PLL_CLK_DIV, 0x0003 }, /* PRE_PLL_CLK_DIV = 3 */
+	{ AR0234_REG_PLL_MULTIPLIER, 0x0032 }, /* PLL_MULTIPLIER = 50 */
+	{ AR0234_REG_OP_PIX_CLK_DIV, 0x000a }, /* OP_PIX_CLK_DIV = 10 */
+	{ AR0234_REG_OP_SYS_CLK_DIV, 0x0001 }, /* OP_SYS_CLK_DIV = 1 */
+	{ AR0234_REG_DIGITAL_TEST, 0x0028 }, /* DIGITAL_TEST (matches gain-commit value below) */
 
 	/* MIPI CSI-2 Protocol & D-PHY Physical Layer Timing */
-	{ CCI_REG16(0x31b0), 0x004c }, /* FRAME_PREAMBLE = 76 */
-	{ CCI_REG16(0x31b2), 0x003c }, /* LINE_PREAMBLE = 60 */
-	{ CCI_REG16(0x31b4), 0x31c5 }, /* MIPI_TIMING_0 = 12741 */
-	{ CCI_REG16(0x31b6), 0x214c }, /* MIPI_TIMING_1 = 8524 */
-	{ CCI_REG16(0x31b8), 0x5048 }, /* MIPI_TIMING_2 = 20552 */
-	{ CCI_REG16(0x31ba), 0x0186 }, /* MIPI_TIMING_3 = 390 */
-	{ CCI_REG16(0x31bc), 0x8805 }, /* MIPI_TIMING_4 = 34821 */
-	{ CCI_REG16(0x3354), 0x002b }, /* MIPI_CNTRL = 43 */
-	{ CCI_REG16(0x31d0), 0x0000 }, /* COMPANDING = 0 */
-	{ CCI_REG16(0x31ae), 0x0204 }, /* SERIAL_FORMAT = 0x0204: Initial lane configuration */
+	{ AR0234_REG_FRAME_PREAMBLE, 0x004c }, /* FRAME_PREAMBLE = 76 */
+	{ AR0234_REG_LINE_PREAMBLE, 0x003c }, /* LINE_PREAMBLE = 60 */
+	{ AR0234_REG_MIPI_TIMING_0, 0x31c5 }, /* MIPI_TIMING_0 = 12741 */
+	{ AR0234_REG_MIPI_TIMING_1, 0x214c }, /* MIPI_TIMING_1 = 8524 */
+	{ AR0234_REG_MIPI_TIMING_2, 0x5048 }, /* MIPI_TIMING_2 = 20552 */
+	{ AR0234_REG_MIPI_TIMING_3, 0x0186 }, /* MIPI_TIMING_3 = 390 */
+	{ AR0234_REG_MIPI_TIMING_4, 0x8805 }, /* MIPI_TIMING_4 = 34821 */
+	{ AR0234_REG_MIPI_CNTRL, 0x002b }, /* MIPI_CNTRL = 43: Set MIPI Data Type to RAW10 */
+	{ AR0234_REG_COMPANDING, 0x0000 }, /* COMPANDING = 0: Uncompressed RAW10 transmission */
+	{ AR0234_REG_SERIAL_FORMAT, 0x0204 }, /* SERIAL_FORMAT = 0x0204: Initial lane configuration */
 
 	/* Window Geometry, Active Resolution & Framing Timing: 1920 (H) x 1200 (V) */
-	{ CCI_REG16(0x3002), 0x0008 }, /* Y_ADDR_START = 8 */
-	{ CCI_REG16(0x3004), 0x0008 }, /* X_ADDR_START = 8 */
-	{ CCI_REG16(0x3006), 0x04b7 }, /* Y_ADDR_END = 1207 */
-	{ CCI_REG16(0x3008), 0x0787 }, /* X_ADDR_END = 1927 */
-	{ CCI_REG16(0x300a), 0x04c4 }, /* FRAME_LENGTH_LINES = 1220 */
-	{ CCI_REG16(0x300c), 0x0264 }, /* LINE_LENGTH_PCK = 612 */
-	{ CCI_REG16(0x30a2), 0x0001 }, /* X_ODD_INC = 1 */
-	{ CCI_REG16(0x30a6), 0x0001 }, /* Y_ODD_INC = 1 */
-	{ CCI_REG16(0x3012), 0x02df }, /* COARSE_INTEGRATION_TIME = 735 */
-	{ CCI_REG16(0x3786), 0x0006 }, /* DIGITAL_CTRL_1 (reused tuning) */
-	{ CCI_REG16(0x31ae), 0x0202 }, /* SERIAL_FORMAT = 514 (final, 2-lane) */
+	{ AR0234_REG_Y_ADDR_START, 0x0008 }, /* Y_ADDR_START = 8 */
+	{ AR0234_REG_X_ADDR_START, 0x0008 }, /* X_ADDR_START = 8 */
+	{ AR0234_REG_Y_ADDR_END, 0x04b7 }, /* Y_ADDR_END = 1207 */
+	{ AR0234_REG_X_ADDR_END, 0x0787 }, /* X_ADDR_END = 1927 */
+	{ AR0234_REG_VTS, 0x04c4 }, /* FRAME_LENGTH_LINES = 1220 */
+	{ AR0234_REG_HTS, 0x0264 }, /* LINE_LENGTH_PCK = 612 */
+	{ AR0234_REG_X_ODD_INC, 0x0001 }, /* X_ODD_INC = 1 */
+	{ AR0234_REG_Y_ODD_INC, 0x0001 }, /* Y_ODD_INC = 1 */
+	{ AR0234_REG_EXPOSURE, 0x02df }, /* COARSE_INTEGRATION_TIME = 735 */
+	{ AR0234_REG_DIGITAL_CTRL_1, 0x0006 }, /* DIGITAL_CTRL_1 (reused tuning) */
+	{ AR0234_REG_SERIAL_FORMAT, 0x0202 }, /* SERIAL_FORMAT = 514 (final, 2-lane) */
 
 	/* Output Data Format, Datapath Routing & Read Mode Selection */
-	{ CCI_REG16(0x31ac), 0x0a0a }, /* DATA_FORMAT_BITS = 2570 */
-	{ CCI_REG16(0x306e), 0x9010 }, /* DATAPATH_SELECT = 36880 */
-	{ CCI_REG16(0x3082), 0x0003 }, /* OPERATION_MODE_CTRL = 3 */
-	{ CCI_REG16(0x3040), 0x0000 }, /* READ_MODE = 0 */
+	{ AR0234_REG_DATA_FORMAT_BITS, 0x0a0a }, /* DATA_FORMAT_BITS = 2570 */
+	{ AR0234_REG_DATAPATH_SELECT, 0x9010 }, /* DATAPATH_SELECT = 36880 */
+	{ AR0234_REG_OPERATION_MODE_CTRL, 0x0003 }, /* OPERATION_MODE_CTRL = 3 */
+	{ AR0234_REG_ORIENTATION, 0x0000 }, /* READ_MODE = 0 */
 };
 
 /*
@@ -512,15 +538,15 @@ static const struct cci_reg_sequence mode_1920x1200_60fps_10bit_2lane_timing[] =
  * Calibration. 42-Register Factory-Tuned Analog Initialization Block.
  */
 static const struct cci_reg_sequence ar0234_common_afe_colamp_regs[] = {
-	{ CCI_REG16(0x3088), 0x8050 }, /* SEQ_CTRL_PORT: Halt sequencer, set RAM addr 0x050 */
-	{ CCI_REG16(0x3086), 0x9237 }, /* SEQ_DATA_PORT: Write microcode word 0x9237 */
+	{ AR0234_REG_SEQ_CTRL_PORT, 0x8050 }, /* SEQ_CTRL_PORT: Halt sequencer, set RAM addr 0x050 */
+ 	{ AR0234_REG_SEQ_DATA_PORT, 0x9237 }, /* SEQ_DATA_PORT: Write microcode word 0x9237 */
 	{ CCI_REG16(0x3044), 0x0410 }, /* Datapath Control: Pixel clipping and timing thresholds */
 	{ CCI_REG16(0x3094), 0x03d4 }, /* Sequencer Execution Delay: Column readout timing delay */
 	{ CCI_REG16(0x3096), 0x0280 }, /* Column Readout Timing: Readout phase relative to PIXCLK */
-	{ CCI_REG16(0x30ba), 0x7606 }, /* Column Gain Bias: fine bias for 90/45 MHz op */
-	{ CCI_REG16(0x30b0), 0x0028 }, /* DIGITAL_TEST: Context A, Color Bayer mode, PLL enabled */
-	{ CCI_REG16(0x30ba), 0x7600 }, /* Column Gain Bias: Update bias setting for low noise */
-	{ CCI_REG16(0x30fe), 0x002a }, /* NOISE_PEDESTAL: Dark level pedestal offset = 42 LSB */
+	{ AR0234_REG_RESERVED_MFR_30BA, 0x7606 }, /* Column Gain Bias: fine bias for 90/45 MHz op */
+	{ AR0234_REG_DIGITAL_TEST, 0x0028 }, /* DIGITAL_TEST: Context A, Color Bayer mode, PLL enabled */
+	{ AR0234_REG_RESERVED_MFR_30BA, 0x7600 }, /* Column Gain Bias: Update bias setting for low noise */
+	{ AR0234_REG_NOISE_PEDESTAL, 0x002a }, /* NOISE_PEDESTAL: Dark level pedestal offset = 42 LSB */
 	{ CCI_REG16(0x31de), 0x0410 }, /* Datapath Control: Pipeline processing flags */
 	{ CCI_REG16(0x3ed6), 0x1435 }, /* AFE / Colamp Bias 1: Column amplifier bias currents */
 	{ CCI_REG16(0x3ed8), 0x9865 }, /* ADC Conversion Timing: Ramp timing & conversion slope */
@@ -533,8 +559,8 @@ static const struct cci_reg_sequence ar0234_common_afe_colamp_regs[] = {
 	{ CCI_REG16(0x3ef8), 0x6166 }, /* Column FPN Trim: Suppress vertical striping / FPN */
 	{ CCI_REG16(0x3efa), 0x3333 }, /* ADC Ramp Reference: Calibrate reference ramp slope */
 	{ CCI_REG16(0x3efc), 0x6634 }, /* AFE Column Trimming: Voltage buffering & ADC bias */
-	{ CCI_REG16(0x3088), 0x81ba }, /* SEQ_CTRL_PORT: Halt sequencer, set RAM addr 0x1BA */
-	{ CCI_REG16(0x3086), 0x3d02 }, /* SEQ_DATA_PORT: Write microcode word 0x3D02 */
+	{ AR0234_REG_SEQ_CTRL_PORT, 0x81ba }, /* SEQ_CTRL_PORT: Halt sequencer, set RAM addr 0x1BA */
+	{ AR0234_REG_SEQ_DATA_PORT, 0x3d02 }, /* SEQ_DATA_PORT: Write microcode word 0x3D02 */
 	{ CCI_REG16(0x3276), 0x05dc }, /* LED_FLASH_DURATION: Active flash pulse duration */
 	{ CCI_REG16(0x3f00), 0x9d05 }, /* Black Level Pipeline: Digital pipeline black offsets */
 	{ CCI_REG16(0x3ed2), 0xfa86 }, /* ADC Ramp (High Gain): High-gain conversion slope */
@@ -549,7 +575,7 @@ static const struct cci_reg_sequence ar0234_common_afe_colamp_regs[] = {
 	{ CCI_REG16(0x3ee8), 0xaae4 }, /* Colamp Bias Settling: Pre-stream bias write 3 */
 	{ CCI_REG16(0x3180), 0xc24f }, /* DELTA_DK_CONTROL: Per-frame dark current correction */
 	{ CCI_REG16(0x3102), 0x5000 }, /* AE_LUMA_TARGET_REG: AEC target luma brightness */
-	{ CCI_REG16(0x3060), 0x000d }, /* ANALOG_GAIN: Context A 1x coarse, ~1.68x fine gain */
+	{ AR0234_REG_ANALOG_GAIN, 0x000d }, /* ANALOG_GAIN: Context A 1x coarse, ~1.68x fine gain */
 	{ CCI_REG16(0x3ed0), 0xff44 }, /* Colamp Gain Stage: High-gain stage bias setting */
 	{ CCI_REG16(0x3ed2), 0xaa86 }, /* ADC Ramp (Std Gain): Standard conversion slope */
 	{ CCI_REG16(0x3ed4), 0x031f }, /* Colamp Bypass Control: Amplifier stage bypass */
