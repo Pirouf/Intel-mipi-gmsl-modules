@@ -3120,6 +3120,9 @@ static int ds5_sensor_set_stream(struct v4l2_subdev *sd, u64 streams_mask, int e
 				break;
 			}
 		}
+		dev_dbg(&state->client->dev,
+			"%s: after stop stream: status %x\n",
+			__func__, status);
 
 		if (!stopped) {
 			stream_ret = ds5_read(state, stream_status_base, &streaming);
@@ -3165,11 +3168,7 @@ static int ds5_enable_streams(struct v4l2_subdev *subdev,
 	struct v4l2_subdev_state *state,
 	u32 pad, u64 streams_mask)
 {
-	struct ds5 *ds5 = container_of(subdev, struct ds5, mux.sd.subdev);
-
-	ds5_sensor_set_stream(subdev, streams_mask, true);
-
-	return 0;
+	return ds5_sensor_set_stream(subdev, streams_mask, true);
 }
 
 static int ds5_disable_streams(struct v4l2_subdev *subdev,
@@ -3398,8 +3397,7 @@ static int ds5_hw_init(struct i2c_client *client, struct ds5 *ds5)
 	for (int i = 0; i < DS5_START_MAX_COUNT; i++) {
 		ds5_read(ds5, stream_status_base, &streaming);
 		ds5_read(ds5, config_status_base, &status);
-		if ((status & DS5_STATUS_STREAMING) &&
-				streaming == DS5_STREAM_STREAMING)
+		if (streaming == DS5_STREAM_IDLE)
 			break;
 
 		msleep_range(DS5_START_POLL_TIME);
