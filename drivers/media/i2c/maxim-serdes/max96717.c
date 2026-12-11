@@ -997,6 +997,23 @@ static int max96717_set_vc_remaps_enable(struct max_ser *ser, unsigned int enabl
 	return 0;
 }
 
+static int max96717_get_pipe_pclkdet(struct max_ser *ser,
+				     struct max_ser_pipe *pipe, bool *locked)
+{
+	struct max96717_priv *priv = ser_to_priv(ser);
+	unsigned int index = max96717_pipe_id(priv, pipe);
+	unsigned int val;
+	int ret;
+
+	ret = regmap_read(priv->regmap, MAX96717_VIDEO_TX2(index), &val);
+	if (ret)
+		return ret;
+
+	*locked = !!(val & MAX96717_VIDEO_TX2_PCLKDET);
+
+	return 0;
+}
+
 static int max96717_log_pipe_status(struct max_ser *ser,
 				    struct max_ser_pipe *pipe)
 {
@@ -1613,6 +1630,7 @@ static const struct max_ser_ops max96717_common_ops = {
 	.log_status = max96717_log_status,
 	.log_pipe_status = max96717_log_pipe_status,
 	.log_phy_status = max96717_log_phy_status,
+	.get_pipe_pclkdet = max96717_get_pipe_pclkdet,
 	.init = max96717_init,
 	.set_i2c_xlate = max96717_set_i2c_xlate,
 	.set_tpg = max96717_set_tpg,

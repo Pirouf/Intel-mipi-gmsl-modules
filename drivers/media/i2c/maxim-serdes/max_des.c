@@ -2685,7 +2685,7 @@ static int max_des_update_streams(struct v4l2_subdev *sd,
 
 	ret = max_des_set_vc_remaps(priv, &context, state, streams_masks);
 	if (ret)
-		return ret;
+		goto err_free_streams_masks;
 
 	ret = max_des_set_pipes_stream_id(priv);
 	if (ret)

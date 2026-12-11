@@ -77,6 +77,8 @@ struct max_ser_ops {
 	int (*log_status)(struct max_ser *ser);
 	int (*log_pipe_status)(struct max_ser *ser, struct max_ser_pipe *pipe);
 	int (*log_phy_status)(struct max_ser *ser, struct max_ser_phy *phy);
+	int (*get_pipe_pclkdet)(struct max_ser *ser, struct max_ser_pipe *pipe,
+				bool *locked);
 	int (*init)(struct max_ser *ser);
 	int (*set_i2c_xlate)(struct max_ser *ser, unsigned int i,
 			     struct max_serdes_i2c_xlate *i2c_xlate);

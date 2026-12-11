@@ -1526,6 +1526,50 @@ static int max_ser_update_tpg(struct max_ser_priv *priv,
 	return 0;
 }
 
+#define MAX_SER_PCLKDET_POLL_MS		10
+#define MAX_SER_PCLKDET_TIMEOUT_MS	250
+#define MAX_SER_PCLKDET_RETRIES		5
+
+static int max_ser_wait_pclkdet(struct max_ser_priv *priv,
+				struct v4l2_subdev_state *state,
+				u32 pad, u64 updated_streams_mask)
+{
+	struct max_ser *ser = priv->ser;
+	unsigned int i;
+
+	for (i = 0; i < ser->ops->num_phys; i++) {
+		u64 matched = updated_streams_mask;
+		u64 sink_mask = v4l2_subdev_state_xlate_streams(state, pad, i,
+								&matched);
+		struct max_ser_pipe *pipe;
+		unsigned int elapsed;
+		bool locked = false;
+		int ret;
+
+		if (!sink_mask)
+			continue;
+
+		pipe = max_ser_find_phy_pipe(ser, &ser->phys[i], sink_mask);
+		if (!pipe || !pipe->enabled)
+			continue;
+
+		for (elapsed = 0; elapsed <= MAX_SER_PCLKDET_TIMEOUT_MS;
+		     elapsed += MAX_SER_PCLKDET_POLL_MS) {
+			ret = ser->ops->get_pipe_pclkdet(ser, pipe, &locked);
+			if (ret)
+				return ret;
+			if (locked)
+				break;
+			msleep(MAX_SER_PCLKDET_POLL_MS);
+		}
+
+		if (!locked)
+			return -ETIMEDOUT;
+	}
+
+	return 0;
+}
+
 static int max_ser_update_streams(struct v4l2_subdev *sd,
 				  struct v4l2_subdev_state *state,
 				  u32 pad, u64 updated_streams_mask, bool enable)
@@ -1562,10 +1606,39 @@ static int max_ser_update_streams(struct v4l2_subdev *sd,
 		goto err_revert_phys_update;
 
 	if (enable) {
-		ret = max_ser_enable_disable_streams(priv, state, pad,
-						     updated_streams_mask, enable);
-		if (ret)
-			goto err_revert_vc_remaps;
+		bool check_pclkdet = ser->mode == MAX_SERDES_GMSL_PIXEL_MODE &&
+				     !ser->tpg_entry &&
+				     !ser->frame_sync_enable &&
+				     ser->ops->get_pipe_pclkdet;
+		unsigned int attempt;
+
+		for (attempt = 0; ; attempt++) {
+			ret = max_ser_enable_disable_streams(priv, state, pad,
+							     updated_streams_mask, true);
+			if (ret)
+				goto err_revert_vc_remaps;
+
+			if (!check_pclkdet)
+				break;
+
+			ret = max_ser_wait_pclkdet(priv, state, pad, updated_streams_mask);
+			if (!ret)
+				break;
+
+			max_ser_enable_disable_streams(priv, state, pad,
+						       updated_streams_mask, false);
+			if (ret != -ETIMEDOUT || attempt >= MAX_SER_PCLKDET_RETRIES) {
+				dev_err(priv->dev,
+					"no PCLKDET after %u attempt(s) (%d)\n",
+					attempt + 1, ret);
+				goto err_revert_vc_remaps;
+			}
+
+			dev_warn(priv->dev,
+				 "no PCLKDET after stream start, retrying (%u/%u)\n",
+				 attempt + 1, MAX_SER_PCLKDET_RETRIES);
+			msleep(50);
+		}
 	}
 
 	devm_kfree(priv->dev, priv->streams_masks);
