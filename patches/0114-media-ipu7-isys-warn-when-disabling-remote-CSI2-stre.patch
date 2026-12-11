@@ -1,0 +1,35 @@
+From 4ea967e2632b5fab744d821894ebf82f5ed7b4e9 Mon Sep 17 00:00:00 2001
+From: Jeremy Ouillette <jeremy.ouillette@intel.com>
+Date: Fri, 11 Dec 2026 16:01:10 +0000
+Subject: [PATCH 114/114] media: ipu7-isys: warn when disabling remote CSI2
+ streams fails
+
+Check and log the return value of v4l2_subdev_disable_streams() in
+ipu7_isys_csi2_disable_streams() so remote teardown failures are
+visible in dmesg instead of being silently ignored.
+
+Signed-off-by: Jeremy Ouillette <jeremy.ouillette@intel.com>
+---
+ ipu7-drivers/drivers/media/pci/intel/ipu7/ipu7-isys-csi2.c | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/ipu7-drivers/drivers/media/pci/intel/ipu7/ipu7-isys-csi2.c b/ipu7-drivers/drivers/media/pci/intel/ipu7/ipu7-isys-csi2.c
+index 9feb32c..179a86f 100644
+--- a/ipu7-drivers/drivers/media/pci/intel/ipu7/ipu7-isys-csi2.c
++++ b/ipu7-drivers/drivers/media/pci/intel/ipu7/ipu7-isys-csi2.c
+@@ -562,7 +562,11 @@ static int ipu7_isys_csi2_disable_streams(struct v4l2_subdev *sd,
+ 	rp = media_pad_remote_pad_first(&sd->entity.pads[IPU7_CSI2_PAD_SINK]);
+ 	r_sd = media_entity_to_v4l2_subdev(rp->entity);
+ 
+-	v4l2_subdev_disable_streams(r_sd, rp->index, BIT_ULL(sink_stream));
++	ret = v4l2_subdev_disable_streams(r_sd, rp->index, BIT_ULL(sink_stream));
++	if (ret)
++		dev_warn(&csi2->isys->adev->auxdev.dev,
++			 "disable remote streams %s failed with %d\n",
++			 r_sd->name, ret);
+ 
+ 	if (--csi2->stream_count)
+ 		return 0;
+-- 
+2.43.0
+
