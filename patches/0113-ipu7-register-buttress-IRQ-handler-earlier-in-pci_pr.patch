@@ -1,0 +1,46 @@
+From f245e7803bc661f9f486155ae4b9623a8f598826 Mon Sep 17 00:00:00 2001
+From: Wu Zhou <wu.zhou@intel.com>
+Date: Wed, 17 Jun 2026 19:22:23 +0800
+Subject: [PATCH 113/114] ipu7: register buttress IRQ handler earlier in
+ pci_probe
+
+Move devm_request_threaded_irq() before ipu_buttress_init() so the buttress interrupt handler is registered prior to buttress initialization.
+---
+ ipu7-drivers/drivers/media/pci/intel/ipu7/ipu7.c | 14 +++++++-------
+ 1 file changed, 7 insertions(+), 7 deletions(-)
+
+diff --git a/ipu7-drivers/drivers/media/pci/intel/ipu7/ipu7.c b/ipu7-drivers/drivers/media/pci/intel/ipu7/ipu7.c
+index 08d86b6..b9632f9 100644
+--- a/ipu7-drivers/drivers/media/pci/intel/ipu7/ipu7.c
++++ b/ipu7-drivers/drivers/media/pci/intel/ipu7/ipu7.c
+@@ -2594,6 +2594,13 @@ static int ipu7_pci_probe(struct pci_dev *pdev, const struct pci_device_id *id)
+ 	if (ret < 0)
+ 		return dev_err_probe(dev, ret, "Failed to alloc irq vector\n");
+ 
++	ret = devm_request_threaded_irq(dev, pdev->irq,
++					ipu_buttress_isr,
++					ipu_buttress_isr_threaded,
++					IRQF_SHARED, IPU_NAME, isp);
++	if (ret)
++		goto out_ipu_bus_del_devices;
++
+ 	ret = ipu_buttress_init(isp);
+ 	if (ret)
+ 		goto pci_irq_free;
+@@ -2648,13 +2655,6 @@ static int ipu7_pci_probe(struct pci_dev *pdev, const struct pci_device_id *id)
+ 		goto out_ipu_bus_del_devices;
+ 	}
+ 
+-	ret = devm_request_threaded_irq(dev, pdev->irq,
+-					ipu_buttress_isr,
+-					ipu_buttress_isr_threaded,
+-					IRQF_SHARED, IPU_NAME, isp);
+-	if (ret)
+-		goto out_ipu_bus_del_devices;
+-
+ 	if (!isp->secure_mode) {
+ 		ret = ipu7_init_fw_code_region(isp);
+ 		if (ret)
+-- 
+2.43.0
+
