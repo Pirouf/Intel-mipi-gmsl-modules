@@ -170,9 +170,6 @@
 
 #define to_ar0234(_sd)	container_of(_sd, struct ar0234, sd)
 
-/* To serialize asynchronous callbacks */
-static DEFINE_MUTEX(ar0234_mutex);
-
 static int frame_sync = -1;
 module_param(frame_sync, int, 0644);
 MODULE_PARM_DESC(frame_sync,
@@ -656,7 +653,6 @@ struct ar0234 {
 	ar0234_platform_data *platform_data;
 	u8 lanes;
 
-	bool streaming;
 	/* Firmware node's "gmsl-frame-sync-enable": frames start on TRIGGER */
 	bool fw_frame_sync;
 	bool common_regs_loaded;
@@ -1011,7 +1007,6 @@ static int ar0234_start_streaming(struct ar0234 *ar0234)
 	if (sync)
 		dev_dbg(&client->dev, "streaming on the frame sync trigger");
 
-	ar0234->streaming = true;
 	return 0;
 
 err_rpm_put:
@@ -1020,60 +1015,13 @@ err_rpm_put:
 
 static int ar0234_stop_streaming(struct ar0234 *ar0234)
 {
-	struct i2c_client *client = v4l2_get_subdevdata(&ar0234->sd);
 	int ret;
 
 	ret = cci_write(ar0234->regmap, AR0234_REG_MODE_SELECT,
 			AR0234_MODE_STANDBY, NULL);
-	if (ret) {
-		dev_err(&client->dev, "failed to stop stream: %d", ret);
-		goto err_rpm_put;
-	}
+	if (ret)
+		dev_err(ar0234->sd.dev, "failed to stop stream: %d\n", ret);
 
-	ar0234->streaming = false;
-	return 0;
-
-err_rpm_put:
-	return ret;
-}
-
-static int ar0234_set_stream(struct v4l2_subdev *sd, int enable)
-{
-	struct ar0234 *ar0234 = to_ar0234(sd);
-	struct i2c_client *client = v4l2_get_subdevdata(sd);
-	int ret = 0;
-
-	mutex_lock(&ar0234_mutex);
-
-	if (ar0234->streaming == enable)
-		goto unlock;
-
-	if (enable) {
-		ret = pm_runtime_resume_and_get(&client->dev);
-		if (ret < 0)
-			goto unlock;
-
-		ret = ar0234_start_streaming(ar0234);
-		if (ret) {
-			ret = ar0234_stop_streaming(ar0234);
-			pm_runtime_put(&client->dev);
-			goto unlock;
-		}
-	}
-	else {
-		ret = ar0234_stop_streaming(ar0234);
-		if (ret) {
-			goto unlock;
-		}
-		pm_runtime_put(&client->dev);
-	}
-
-	/* vflip and hflip cannot change during streaming */
-	__v4l2_ctrl_grab(ar0234->vflip, enable);
-	__v4l2_ctrl_grab(ar0234->hflip, enable);
-
-unlock:
-	mutex_unlock(&ar0234_mutex);
 	return ret;
 }
 
@@ -1317,28 +1265,53 @@ static int ar0234_init_state(struct v4l2_subdev *sd,
 	return 0;
 }
 
-static int ar0234_enable_streams(struct v4l2_subdev *subdev,
-       struct v4l2_subdev_state *state,
-       u32 pad, u64 streams_mask)
+static int ar0234_enable_streams(struct v4l2_subdev *sd,
+				 struct v4l2_subdev_state *state,
+				 u32 pad, u64 streams_mask)
 {
 
-	struct i2c_client *client = v4l2_get_subdevdata(subdev);
+	struct ar0234 *ar0234 = to_ar0234(sd);
+	struct i2c_client *client = v4l2_get_subdevdata(sd);
 	dev_dbg(&client->dev, "%s(): enable: name=%s pad=%u streams_mask=%llu\n",
-		__func__, subdev->name, pad, streams_mask);
+		__func__, sd->name, pad, streams_mask);
+	int ret;
 
-	return ar0234_set_stream(subdev, true);
+	ret = pm_runtime_resume_and_get(sd->dev);
+	if (ret < 0)
+		return ret;
+
+	ret = ar0234_start_streaming(ar0234);
+	if (ret) {
+		pm_runtime_put(sd->dev);
+		return ret;
+	}
+
+	/* vflip and hflip cannot change during streaming */
+	__v4l2_ctrl_grab(ar0234->vflip, true);
+	__v4l2_ctrl_grab(ar0234->hflip, true);
+
+	return 0;
 }
 
-static int ar0234_disable_streams(struct v4l2_subdev *subdev,
-        struct v4l2_subdev_state *state,
-        u32 pad, u64 streams_mask)
+static int ar0234_disable_streams(struct v4l2_subdev *sd,
+				  struct v4l2_subdev_state *state,
+				  u32 pad, u64 streams_mask)
 {
 
-	struct i2c_client *client = v4l2_get_subdevdata(subdev);
+	struct ar0234 *ar0234 = to_ar0234(sd);
+	struct i2c_client *client = v4l2_get_subdevdata(sd);
+	int ret;
 	dev_dbg(&client->dev, "%s(): disable: name=%s pad=%u streams_mask=%llu\n",
-		__func__, subdev->name, pad, streams_mask);
+		__func__, sd->name, pad, streams_mask);
 
-	return ar0234_set_stream(subdev, false);
+	ret = ar0234_stop_streaming(ar0234);
+
+	__v4l2_ctrl_grab(ar0234->vflip, false);
+	__v4l2_ctrl_grab(ar0234->hflip, false);
+
+	pm_runtime_put(sd->dev);
+
+	return ret;
 }
 
 // TODO: Clean up for older kernel version
@@ -1381,22 +1354,22 @@ static int ar0234_get_frame_desc(struct v4l2_subdev *sd,
 static int ar0234_get_frame_desc(struct v4l2_subdev *sd,
         unsigned int pad, struct v4l2_mbus_frame_desc *desc)
 {
-        unsigned int i;
+	unsigned int i;
 
-        desc->num_entries = V4L2_FRAME_DESC_ENTRY_MAX;
+	desc->num_entries = V4L2_FRAME_DESC_ENTRY_MAX;
 
-        for (i = 0; i < desc->num_entries; i++) {
-                desc->entry[desc->num_entries].flags = 0;
-                desc->entry[desc->num_entries].pixelcode = MEDIA_BUS_FMT_FIXED;
-                desc->entry[desc->num_entries].length = 0;
-        }
+	for (i = 0; i < desc->num_entries; i++) {
+		desc->entry[desc->num_entries].flags = 0;
+		desc->entry[desc->num_entries].pixelcode = MEDIA_BUS_FMT_FIXED;
+		desc->entry[desc->num_entries].length = 0;
+	}
 
-        return 0;
+	return 0;
 }
 #endif
 
 static const struct v4l2_subdev_video_ops ar0234_video_ops = {
-	.s_stream = ar0234_set_stream,
+	.s_stream = v4l2_subdev_s_stream_helper,
 };
 
 static const struct v4l2_subdev_pad_ops ar0234_pad_ops = {
@@ -1608,15 +1581,12 @@ static int __maybe_unused ar0234_suspend(struct device *dev)
 	struct i2c_client *client = to_i2c_client(dev);
 	struct v4l2_subdev *sd = i2c_get_clientdata(client);
 	struct ar0234 *ar0234 = to_ar0234(sd);
+	struct v4l2_subdev_state *state;
 
-	mutex_lock(&ar0234_mutex);
-
-	// TODO: Add logic to support suspend during streaming later
-
-	if (ar0234->streaming)
+	state = v4l2_subdev_lock_and_get_active_state(sd);
+	if (v4l2_subdev_is_streaming(sd))
 		ar0234_stop_streaming(ar0234);
-
-	mutex_unlock(&ar0234_mutex);
+	v4l2_subdev_unlock_state(state);
 
 	if (ar0234->reset_gpio) {
 		gpiod_set_value_cansleep(ar0234->reset_gpio, 1);
@@ -1632,17 +1602,15 @@ static int __maybe_unused ar0234_resume(struct device *dev)
 	struct i2c_client *client = to_i2c_client(dev);
 	struct v4l2_subdev *sd = i2c_get_clientdata(client);
 	struct ar0234 *ar0234 = to_ar0234(sd);
-	int ret;
+	struct v4l2_subdev_state *state;
+	int ret = 0;
 	int count;
-
-	mutex_lock(&ar0234_mutex);
 
 	if (ar0234->reset_gpio) {
 		ret = gpiod_direction_output(ar0234->reset_gpio, 0);
 		if (ret) {
 			dev_err(&client->dev,
 				"failed to set reset GPIO direction: %d\n", ret);
-			mutex_unlock(&ar0234_mutex);
 			return ret;
 		}
 
@@ -1657,24 +1625,16 @@ static int __maybe_unused ar0234_resume(struct device *dev)
 
 		if (ret != 0) {
 			dev_err(&client->dev, "failed to power on sensor in pm resume");
-			mutex_unlock(&ar0234_mutex);
 			return -ETIMEDOUT;
 		}
 	}
 
-	// TODO: Add logic to support resume streaming after back from suspend later
-
-	if (ar0234->streaming) {
+	state = v4l2_subdev_lock_and_get_active_state(sd);
+	if (v4l2_subdev_is_streaming(sd))
 		ret = ar0234_start_streaming(ar0234);
-		if (ret) {
-			ar0234_stop_streaming(ar0234);
-			goto unlock;
-		}
-	}
+	v4l2_subdev_unlock_state(state);
 
-unlock:
-	mutex_unlock(&ar0234_mutex);
-	return 0;
+	return ret;
 }
 
 static const struct dev_pm_ops ar0234_pm_ops = {
