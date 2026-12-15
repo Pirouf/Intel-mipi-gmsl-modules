@@ -125,6 +125,7 @@
 #define AR0234_HTS_DEFAULT              0x04c4 /* 1220 */
 #define AR0234_HTS_MIN                  0x0264 /* 612 */
 #define AR0234_VTS_DEFAULT              0x04c4 /* 1220 */
+#define AR0234_VTS_FULL_HD              0x04c9 /* 1225, 60 fps */
 #define AR0234_VTS_WSVGA                0x0264 /* 612, 120 fps */
 #define AR0234_VTS_MAX                  0xffff /* 65535 */
 #define AR0234_PPL_DEFAULT              3498
@@ -539,6 +540,53 @@ static const struct cci_reg_sequence mode_1920x1200_60fps_10bit_2lane_timing[] =
 };
 
 /*
+ * AR0234 Register Sequence: 1920x1080 @ 60fps PLL/MIPI/window-geometry.
+ * Mode-specific segment; applied on every start_streaming() in addition to
+ * the one-time common segments above.
+ */
+static const struct cci_reg_sequence mode_1920x1080_60fps_10bit_2lane_timing[] = {
+	/* Phase-Locked Loop (PLL) & System Clock Dividers */
+	{ AR0234_REG_VT_PIX_CLK_DIV, 0x0005 }, /* VT_PIX_CLK_DIV = 5 */
+	{ AR0234_REG_VT_SYS_CLK_DIV, 0x0001 }, /* VT_SYS_CLK_DIV = 1 */
+	{ AR0234_REG_PRE_PLL_CLK_DIV, 0x0003 }, /* PRE_PLL_CLK_DIV = 3 */
+	{ AR0234_REG_PLL_MULTIPLIER, 0x0032 }, /* PLL_MULTIPLIER = 50 */
+	{ AR0234_REG_OP_PIX_CLK_DIV, 0x000a }, /* OP_PIX_CLK_DIV = 10 */
+	{ AR0234_REG_OP_SYS_CLK_DIV, 0x0001 }, /* OP_SYS_CLK_DIV = 1 */
+	{ AR0234_REG_DIGITAL_TEST, 0x0028 }, /* DIGITAL_TEST (matches gain-commit value below) */
+
+	/* MIPI CSI-2 Protocol & D-PHY Physical Layer Timing */
+	{ AR0234_REG_FRAME_PREAMBLE, 0x004c }, /* FRAME_PREAMBLE = 76 */
+	{ AR0234_REG_LINE_PREAMBLE, 0x003c }, /* LINE_PREAMBLE = 60 */
+	{ AR0234_REG_MIPI_TIMING_0, 0x31c5 }, /* MIPI_TIMING_0 = 12741 */
+	{ AR0234_REG_MIPI_TIMING_1, 0x214c }, /* MIPI_TIMING_1 = 8524 */
+	{ AR0234_REG_MIPI_TIMING_2, 0x5048 }, /* MIPI_TIMING_2 = 20552 */
+	{ AR0234_REG_MIPI_TIMING_3, 0x0186 }, /* MIPI_TIMING_3 = 390 */
+	{ AR0234_REG_MIPI_TIMING_4, 0x8805 }, /* MIPI_TIMING_4 = 34821 */
+	{ AR0234_REG_MIPI_CNTRL, 0x002b }, /* MIPI_CNTRL = 43: Set MIPI Data Type to RAW10 */
+	{ AR0234_REG_COMPANDING, 0x0000 }, /* COMPANDING = 0: Uncompressed RAW10 transmission */
+	{ AR0234_REG_SERIAL_FORMAT, 0x0204 }, /* SERIAL_FORMAT = 0x0204: Initial lane configuration */
+
+	/* Window Geometry, Active Resolution & Framing Timing: 1920 (H) x 1080 (V) */
+	{ AR0234_REG_Y_ADDR_START, 0x0044 }, /* Y_ADDR_START = 68 */
+	{ AR0234_REG_X_ADDR_START, 0x0008 }, /* X_ADDR_START = 8 */
+	{ AR0234_REG_Y_ADDR_END, 0x047b }, /* Y_ADDR_END = 1147 */
+	{ AR0234_REG_X_ADDR_END, 0x0787 }, /* X_ADDR_END = 1927 */
+	{ AR0234_REG_VTS, 0x04c9 }, /* FRAME_LENGTH_LINES = 1225 */
+	{ AR0234_REG_HTS, 0x0264 }, /* LINE_LENGTH_PCK = 612 */
+	{ AR0234_REG_X_ODD_INC, 0x0001 }, /* X_ODD_INC = 1 */
+	{ AR0234_REG_Y_ODD_INC, 0x0001 }, /* Y_ODD_INC = 1 */
+	{ AR0234_REG_EXPOSURE, 0x03e8 }, /* COARSE_INTEGRATION_TIME = 1000 */
+	{ AR0234_REG_DIGITAL_CTRL_1, 0x0006 }, /* DIGITAL_CTRL_1 (reused tuning) */
+	{ AR0234_REG_SERIAL_FORMAT, 0x0202 }, /* SERIAL_FORMAT = 514 (final, 2-lane) */
+
+	/* Output Data Format, Datapath Routing & Read Mode Selection */
+	{ AR0234_REG_DATA_FORMAT_BITS, 0x0a0a }, /* DATA_FORMAT_BITS = 2570 */
+	{ AR0234_REG_DATAPATH_SELECT, 0x9010 }, /* DATAPATH_SELECT = 36880 */
+	{ AR0234_REG_OPERATION_MODE_CTRL, 0x0003 }, /* OPERATION_MODE_CTRL = 3 */
+	{ AR0234_REG_ORIENTATION, 0x0000 }, /* READ_MODE = 0 */
+};
+
+/*
  * AR0234 Register Sequence: 960x600 @ 120fps PLL/MIPI/window-geometry.
  * Mode-specific segment; applied on every start_streaming() in addition to
  * the one-time common segments above.
@@ -666,6 +714,18 @@ static const struct ar0234_mode supported_modes[] = {
 #endif
 		.timing_regs      = mode_1920x1200_60fps_10bit_2lane_timing,
 		.num_timing_regs  = ARRAY_SIZE(mode_1920x1200_60fps_10bit_2lane_timing),
+	},
+	{
+		.width            = AR0234_NATIVE_WIDTH,
+		.height           = AR0234_FULL_HD_HEIGHT,
+		.hts              = AR0234_HTS_MIN,
+		.vts_def          = AR0234_VTS_FULL_HD,
+		.code             = MEDIA_BUS_FMT_SGRBG10_1X10,
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 10, 0)
+		.datatype         = MIPI_CSI2_DT_RAW10,
+#endif
+		.timing_regs      = mode_1920x1080_60fps_10bit_2lane_timing,
+		.num_timing_regs  = ARRAY_SIZE(mode_1920x1080_60fps_10bit_2lane_timing),
 	},
 	{
 		.width            = AR0234_COMMON_WIDTH,
