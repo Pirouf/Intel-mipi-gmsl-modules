@@ -5,7 +5,6 @@
 #include <linux/clk.h>
 #include <linux/delay.h>
 #include <linux/i2c.h>
-#include <linux/math64.h>
 #include <linux/module.h>
 #include <linux/pm_runtime.h>
 #include <linux/version.h>
@@ -101,19 +100,26 @@
 #define AR0234_GLOBAL_GAIN_DEFAULT      0x80  /* 128 */
 
 /* Pixel array geometry & readout orientation */
-#define AR0234_NATIVE_WIDTH		1920
-#define AR0234_NATIVE_HEIGHT		1200
-#define AR0234_COMMON_WIDTH		1280
-#define AR0234_COMMON_HEIGHT		960
-/*
- * Where the 1280x960 mode's window sits in the 1920x1200 active array: X_ADDR_START 0x148 and
- * Y_ADDR_START 0x80 (328, 128) less the array's 8 border columns and rows, which centres it.
- */
 #define AR0234_PIXEL_ARRAY_LEFT		320
 #define AR0234_PIXEL_ARRAY_TOP		120
 #define AR0234_ORIENTATION_HFLIP	BIT(14)
 #define AR0234_ORIENTATION_VFLIP	BIT(15)
 
+#define AR0234_NATIVE_WIDTH             1920
+#define AR0234_NATIVE_HEIGHT            1200
+#define AR0234_COMMON_WIDTH             1280
+#define AR0234_COMMON_HEIGHT            960
+#define AR0234_FULL_HD_HEIGHT           1080
+#define AR0234_WSVGA_WIDTH              960
+#define AR0234_WSVGA_HEIGHT             600
+/*
+ * Where the 1280x960 mode's window sits in the 1920x1200 active array: X_ADDR_START 0x148 and
+ * Y_ADDR_START 0x80 (328, 128) less the array's 8 border columns and rows, which centres it.
+ */
+#define AR0234_PIXEL_ARRAY_LEFT         320
+#define AR0234_PIXEL_ARRAY_TOP          60
+#define AR0234_ORIENTATION_HFLIP        BIT(14)
+#define AR0234_ORIENTATION_VFLIP        BIT(15)
 
 /* Horizontal/vertical line timing */
 #define AR0234_HTS_DEFAULT              0x04c4 /* 1220 */
@@ -135,9 +141,11 @@
  */
 #define AR0234_MODE_STREAMING_SYNC	0x295e
 
-/* FPS */
-#define AR0234_FPS_60                   60
-#define AR0234_FPS_30                   30
+/* One LINE_LENGTH_PCK unit covers 4 pixels */
+#define AR0234_PIXELS_PER_PCK           4
+
+/* One LINE_LENGTH_PCK unit covers 4 pixels */
+#define AR0234_PIXELS_PER_PCK           4
 
 /* AR0234_REG_MODE_SELECT values */
 #define AR0234_MODE_RESET               0x00d9 /* 217 */
@@ -145,8 +153,9 @@
 #define AR0234_MODE_STREAMING           0x205c /* 8284 */
 
 /* Clock rates */
-#define AR0234_PIXEL_RATE_256M          256000000ULL /* 256MHz */
-#define AR0234_PIXEL_RATE_128M          128000000ULL /* 128MHz */
+#define AR0234_LINK_FREQ                450000000ULL
+/* RAW10, 2 lanes, DDR: 180 Mpix/s */
+#define AR0234_PIXEL_RATE               (AR0234_LINK_FREQ * 2 * 2 / 10)
 
 /* Test Pattern Control */
 #define AR0234_TEST_PATTERN_DISABLE     0   /* Disabled */
@@ -180,8 +189,6 @@ struct ar0234_mode {
 	u32 hts;
 	u32 vts_def;
 	u32 code;
-	u32 fps;
-	u64 pixel_rate;
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 10, 0)
 	u8 datatype;
 #endif
@@ -599,7 +606,7 @@ static const int ar0234_test_pattern_val[] = {
 };
 
 static const s64 link_freq_menu_items[] = {
-	360000000ULL,
+	AR0234_LINK_FREQ,
 };
 
 static const struct ar0234_mode supported_modes[] = {
@@ -609,8 +616,6 @@ static const struct ar0234_mode supported_modes[] = {
 		.hts              = AR0234_HTS_MIN,
 		.vts_def          = AR0234_VTS_DEFAULT,
 		.code             = MEDIA_BUS_FMT_SGRBG10_1X10,
-		.fps              = AR0234_FPS_60,
-		.pixel_rate       = AR0234_PIXEL_RATE_256M,
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 10, 0)
 		.datatype         = MIPI_CSI2_DT_RAW10,
 #endif
@@ -623,8 +628,6 @@ static const struct ar0234_mode supported_modes[] = {
 		.hts              = AR0234_HTS_DEFAULT,
 		.vts_def          = AR0234_VTS_DEFAULT,
 		.code             = MEDIA_BUS_FMT_SGRBG10_1X10,
-		.fps              = AR0234_FPS_30,
-		.pixel_rate       = AR0234_PIXEL_RATE_128M,
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 10, 0)
 		.datatype         = MIPI_CSI2_DT_RAW10,
 #endif
@@ -831,7 +834,8 @@ static int ar0234_init_controls(struct ar0234 *ar0234)
 	ar0234->vblank = v4l2_ctrl_new_std(ctrl_hdlr, &ar0234_ctrl_ops,
 					   V4L2_CID_VBLANK, vblank_def,
 					   vblank_max, 1, vblank_def);
-	hblank = AR0234_PPL_DEFAULT - ar0234->cur_mode->width;
+	hblank = ar0234->cur_mode->hts * AR0234_PIXELS_PER_PCK -
+		 ar0234->cur_mode->width;
 	ar0234->hblank = v4l2_ctrl_new_std(ctrl_hdlr, &ar0234_ctrl_ops,
 					   V4L2_CID_HBLANK, hblank, hblank, 1,
 					   hblank);
@@ -840,9 +844,9 @@ static int ar0234_init_controls(struct ar0234 *ar0234)
 
 	ar0234->pixel_rate = v4l2_ctrl_new_std(ctrl_hdlr, &ar0234_ctrl_ops,
 					       V4L2_CID_PIXEL_RATE,
-					       ar0234->cur_mode->pixel_rate,
-					       ar0234->cur_mode->pixel_rate, 1,
-					       ar0234->cur_mode->pixel_rate);
+					       AR0234_PIXEL_RATE,
+					       AR0234_PIXEL_RATE, 1,
+					       AR0234_PIXEL_RATE);
 	if (ar0234->pixel_rate)
 		ar0234->pixel_rate->flags |= V4L2_CTRL_FLAG_READ_ONLY;
 
@@ -1138,18 +1142,11 @@ static int ar0234_set_format(struct v4l2_subdev *sd,
 
 	ar0234->cur_mode = mode;
 
-	hblank = AR0234_PPL_DEFAULT - mode->width;
+	hblank = mode->hts * AR0234_PIXELS_PER_PCK - mode->width;
 	ret = __v4l2_ctrl_modify_range(ar0234->hblank, hblank, hblank,
 				       1, hblank);
 	if (ret) {
 		dev_err(&client->dev, "HB ctrl range update failed");
-		return ret;
-	}
-
-	ret = __v4l2_ctrl_modify_range(ar0234->pixel_rate, mode->pixel_rate,
-				       mode->pixel_rate, 1, mode->pixel_rate);
-	if (ret) {
-		dev_err(&client->dev, "pixel rate ctrl update failed");
 		return ret;
 	}
 
@@ -1203,106 +1200,6 @@ static int ar0234_enum_frame_size(struct v4l2_subdev *sd,
 	fse->max_width = fse->min_width;
 	fse->min_height = supported_modes[fse->index].height;
 	fse->max_height = fse->min_height;
-
-	return 0;
-}
-
-/*
- * mode->fps is only the nominal rate baked into supported_modes[]; the live
- * rate can differ because V4L2_CID_VBLANK lets userspace stretch VTS. Scale
- * that nominal (fps, hts, vts_def) baseline by the live HTS/VTS registers
- * instead, since the absolute pixel clock isn't otherwise derivable here.
- */
-static unsigned int ar0234_get_fps(struct ar0234 *ar0234)
-{
-	struct i2c_client *client = v4l2_get_subdevdata(&ar0234->sd);
-	const struct ar0234_mode *mode = ar0234->cur_mode;
-	u64 hts, vts;
-	int ret;
-
-	if (!pm_runtime_get_if_in_use(&client->dev))
-		return mode->fps;
-
-	ret = cci_read(ar0234->regmap, AR0234_REG_HTS, &hts, NULL);
-	if (!ret)
-		ret = cci_read(ar0234->regmap, AR0234_REG_VTS, &vts, NULL);
-
-	pm_runtime_put(&client->dev);
-
-	if (ret || !hts || !vts)
-		return mode->fps;
-
-	/* live_fps = nominal_fps * (nominal_hts * nominal_vts) / (live_hts * live_vts) */
-	return div64_u64((u64)mode->fps * mode->hts * mode->vts_def,
-			  hts * vts);
-}
-
-/*
- * Each resolution has exactly one fixed frame rate baked into its register
- * sequence (see supported_modes[]), so enumeration just reports the single
- * fps that matches the requested code/width/height -- the live rate (see
- * ar0234_get_fps()) if that's the currently active mode, otherwise the
- * nominal value since the sensor isn't configured for it.
- */
-static int ar0234_enum_frame_interval(struct v4l2_subdev *sd,
-				      struct v4l2_subdev_state *sd_state,
-				      struct v4l2_subdev_frame_interval_enum *fie)
-{
-	struct ar0234 *ar0234 = to_ar0234(sd);
-	unsigned int i;
-
-	if (fie->index > 0)
-		return -EINVAL;
-
-	for (i = 0; i < ARRAY_SIZE(supported_modes); i++) {
-		if (supported_modes[i].code != fie->code ||
-		    supported_modes[i].width != fie->width ||
-		    supported_modes[i].height != fie->height)
-			continue;
-
-		fie->interval.numerator = 1;
-		fie->interval.denominator = &supported_modes[i] == ar0234->cur_mode ?
-			ar0234_get_fps(ar0234) : supported_modes[i].fps;
-		return 0;
-	}
-
-	return -EINVAL;
-}
-
-static int ar0234_get_frame_interval(struct v4l2_subdev *sd,
-				     struct v4l2_subdev_state *sd_state,
-				     struct v4l2_subdev_frame_interval *fi)
-{
-	struct ar0234 *ar0234 = to_ar0234(sd);
-
-	mutex_lock(&ar0234_mutex);
-	fi->interval.numerator = 1;
-	fi->interval.denominator = ar0234_get_fps(ar0234);
-	mutex_unlock(&ar0234_mutex);
-
-	return 0;
-}
-
-/*
- * Resolution fixes the register sequence (see supported_modes[]), so the
- * frame rate can't be switched independently of it; this does not change
- * mode. It only reports the live rate (see ar0234_get_fps()), which keeps
- * callers that unconditionally try to (re)apply the detected FPS
- * (e.g. mc-setup.sh) working instead of failing with -ENOIOCTLCMD.
- */
-static int ar0234_set_frame_interval(struct v4l2_subdev *sd,
-				     struct v4l2_subdev_state *sd_state,
-				     struct v4l2_subdev_frame_interval *fi)
-{
-	struct ar0234 *ar0234 = to_ar0234(sd);
-
-	if (fi->interval.numerator == 0 || fi->interval.denominator == 0)
-		return -EINVAL;
-
-	mutex_lock(&ar0234_mutex);
-	fi->interval.numerator = 1;
-	fi->interval.denominator = ar0234_get_fps(ar0234);
-	mutex_unlock(&ar0234_mutex);
 
 	return 0;
 }
@@ -1507,9 +1404,6 @@ static const struct v4l2_subdev_pad_ops ar0234_pad_ops = {
 	.get_fmt = v4l2_subdev_get_fmt,
 	.enum_mbus_code = ar0234_enum_mbus_code,
 	.enum_frame_size = ar0234_enum_frame_size,
-	.enum_frame_interval = ar0234_enum_frame_interval,
-	.get_frame_interval = ar0234_get_frame_interval,
-	.set_frame_interval = ar0234_set_frame_interval,
 	.get_selection = ar0234_get_selection,
 	.enable_streams = ar0234_enable_streams,
 	.disable_streams = ar0234_disable_streams,
