@@ -9,6 +9,7 @@
 #include <linux/i2c.h>
 #include <linux/module.h>
 #include <linux/of_graph.h>
+#include <linux/property.h>
 #include <linux/regmap.h>
 
 #include <media/mipi-csi2.h>
@@ -140,6 +141,20 @@
 
 #define MAX9296A_MIPI_PHY20(x)			(0x344 + (x))
 
+#define MAX9296A_FSYNC_0			0x3e0
+#define MAX9296A_FSYNC_0_MODE			GENMASK(3, 2)
+#define MAX9296A_FSYNC_0_METH			GENMASK(1, 0)
+
+#define MAX9296A_FSYNC_PERIOD(x)		(0x3e5 + (x))
+
+#define MAX9296A_FSYNC_8			0x3e8
+#define MAX9296A_FSYNC_9			0x3e9
+
+#define MAX9296A_FSYNC_17			0x3f1
+#define MAX9296A_FSYNC_17_TX_ID			GENMASK(7, 3)
+
+#define MAX9296A_XTAL_HZ			25000000
+
 #define MAX9296A_MIPI_TX3(x)			(0x403 + (x) * 0x40)
 #define MAX9296A_MIPI_TX3_DESKEW_INIT_8X32K	FIELD_PREP(GENMASK(2, 0), 0b111)
 #define MAX9296A_MIPI_TX3_DESKEW_INIT_AUTO	BIT(7)
@@ -208,6 +223,9 @@ struct max9296a_priv {
 	struct regmap *regmap;
 
 	struct gpio_desc *gpiod_pwdn;
+
+	u32 fsync_internal_hz;
+	u32 fsync_tx_id;
 };
 
 struct max9296a_chip_info {
@@ -364,6 +382,50 @@ static int max9296a_init_tpg(struct max_des *des)
 	return regmap_multi_reg_write(priv->regmap, regs, ARRAY_SIZE(regs));
 }
 
+/*
+ * Frame sync generated here: manual method, counting crystal cycles, sent
+ * to the links as GPIO ID fsync_tx_id (the serializers' "maxim,rx-id").
+ * Mode 00 drives no MFP.
+ */
+static int max9296a_configure_internal_frame_sync(struct max9296a_priv *priv)
+{
+	unsigned int period = MAX9296A_XTAL_HZ / priv->fsync_internal_hz;
+	unsigned int i;
+	int ret;
+
+	for (i = 0; i < 3; i++) {
+		ret = regmap_write(priv->regmap, MAX9296A_FSYNC_PERIOD(i),
+				   (period >> (8 * i)) & 0xff);
+		if (ret)
+			return ret;
+	}
+
+	/* No VSYNC spread check. */
+	ret = regmap_write(priv->regmap, MAX9296A_FSYNC_8, 0);
+	if (ret)
+		return ret;
+
+	ret = regmap_write(priv->regmap, MAX9296A_FSYNC_9, 0);
+	if (ret)
+		return ret;
+
+	ret = regmap_update_bits(priv->regmap, MAX9296A_FSYNC_17,
+				 MAX9296A_FSYNC_17_TX_ID,
+				 FIELD_PREP(MAX9296A_FSYNC_17_TX_ID, priv->fsync_tx_id));
+	if (ret)
+		return ret;
+
+	/* Last, turn the generator on: mode 00, manual method. */
+	ret = regmap_update_bits(priv->regmap, MAX9296A_FSYNC_0,
+				 MAX9296A_FSYNC_0_MODE | MAX9296A_FSYNC_0_METH, 0);
+	if (ret)
+		return ret;
+
+	dev_info(priv->dev, "frame_sync generated at %u Hz, sent as GPIO ID %u\n",
+		 priv->fsync_internal_hz, priv->fsync_tx_id);
+	return 0;
+}
+
 static int max9296a_init(struct max_des *des)
 {
 	struct max9296a_priv *priv = des_to_priv(des);
@@ -377,7 +439,20 @@ static int max9296a_init(struct max_des *des)
 			return ret;
 	}
 
-	return max9296a_init_tpg(des);
+	ret = max9296a_init_tpg(des);
+	if (ret)
+		return ret;
+
+	if (des->frame_sync_enable && priv->fsync_internal_hz) {
+		ret = max9296a_configure_internal_frame_sync(priv);
+		if (ret) {
+			dev_err(priv->dev, "Failed to generate frame_sync: %d\n",
+				ret);
+			return ret;
+		}
+	}
+
+	return 0;
 }
 
 static int max9296a_init_phy(struct max_des *des, struct max_des_phy *phy)
@@ -1106,6 +1181,19 @@ static int max9296a_probe(struct i2c_client *client)
 						   GPIOD_OUT_HIGH);
 	if (IS_ERR(priv->gpiod_pwdn))
 		return PTR_ERR(priv->gpiod_pwdn);
+
+	fwnode_property_read_u32(dev_fwnode(dev), "gmsl-frame-sync-internal-hz",
+				 &priv->fsync_internal_hz);
+	priv->fsync_tx_id = 16;
+	fwnode_property_read_u32(dev_fwnode(dev), "gmsl-frame-sync-tx-id",
+				 &priv->fsync_tx_id);
+	if (priv->fsync_internal_hz &&
+	    (priv->fsync_internal_hz < 2 || priv->fsync_internal_hz > 1000 ||
+	     priv->fsync_tx_id > FIELD_MAX(MAX9296A_FSYNC_17_TX_ID))) {
+		dev_err(dev, "frame_sync Invalid internal rate %u Hz or GPIO ID %u\n",
+			priv->fsync_internal_hz, priv->fsync_tx_id);
+		return -EINVAL;
+	}
 
 	if (priv->gpiod_pwdn) {
 		/* PWDN must be held for 1us for reset */
