@@ -1,0 +1,42 @@
+From 86c58b339fd3cee5530aba44ad976ee75b3ca944 Mon Sep 17 00:00:00 2001
+From: florent pirou <florent.pirou@intel.com>
+Date: Mon, 21 Dec 2026 11:41:45 +0100
+Subject: [PATCH 64/64] Add MODULE_FIRMWARE to include IPU6 firmware in
+ initramfs
+
+Without MODULE_FIRMWARE, if there is background
+update-initramfs, IPU6 drivers might be copied into
+initramfs, but IPU firmware are not.
+
+During probe time, modules in initramfs are loaded and
+probe before root filesystem are mounted, causing IPU
+firmware to be not found and probe returned fail.
+
+With MODULE_FIRMWARE, if module and firmware are present,
+update-initramfs will copy module and firmware into
+initramfs, so that during probe time, module in initramfs
+can find firmware and probe successfully.
+
+Signed-off-by: florent pirou <florent.pirou@intel.com>
+---
+ ipu6-drivers/drivers/media/pci/intel/ipu6/ipu6.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/ipu6-drivers/drivers/media/pci/intel/ipu6/ipu6.c b/ipu6-drivers/drivers/media/pci/intel/ipu6/ipu6.c
+index 087e692..1a9aeb6 100644
+--- a/ipu6-drivers/drivers/media/pci/intel/ipu6/ipu6.c
++++ b/ipu6-drivers/drivers/media/pci/intel/ipu6/ipu6.c
+@@ -970,5 +970,10 @@ MODULE_AUTHOR("Qingwu Zhang <qingwu.zhang@intel.com>");
+ MODULE_AUTHOR("Yunliang Ding <yunliang.ding@intel.com>");
+ MODULE_AUTHOR("Hongju Wang <hongju.wang@intel.com>");
+ MODULE_LICENSE("GPL");
++MODULE_FIRMWARE(IPU6_FIRMWARE_NAME);
++MODULE_FIRMWARE(IPU6SE_FIRMWARE_NAME);
++MODULE_FIRMWARE(IPU6EP_FIRMWARE_NAME);
++MODULE_FIRMWARE(IPU6EPADLN_FIRMWARE_NAME);
++MODULE_FIRMWARE(IPU6EPMTL_FIRMWARE_NAME);
+ MODULE_DESCRIPTION("Intel IPU6 PCI driver");
+ MODULE_VERSION(DRIVER_VERSION_SUFFIX);
+-- 
+2.43.0
+
