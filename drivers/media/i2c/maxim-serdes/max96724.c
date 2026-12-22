@@ -283,6 +283,8 @@ struct max96724_priv {
 	/* Frame sync generated here: rate (0 for none), GPIO ID sent as */
 	u32 fsync_internal_hz;
 	u32 fsync_tx_id;
+	/* Board quirk: PHY0 D-PHY clock lane is clocked by the CSI1 (PHY1) DPLL. */
+	bool phy0_csi1_dpll_clk;
 	struct gpio_chip gc;
 };
 
@@ -372,6 +374,22 @@ static unsigned int max96724_phy_id(struct max_des *des, struct max_des_phy *phy
 		return 2;
 
 	return phy->index;
+}
+
+/*
+ * Some boards (e.g. Kontron KBox A-151) route the PHY1 clock lane (CKAP/N) to
+ * the receiver of a 2-lane D-PHY PHY0 output in 4x2 mode. The CSI1 DPLL must
+ * then run alongside DPLL0, PHY1 must stay out of standby and the CSI clock
+ * lanes must be forced active.
+ */
+static bool max96724_phy0_csi1_dpll_clk(struct max_des *des,
+					struct max_des_phy *phy)
+{
+	struct max96724_priv *priv = des_to_priv(des);
+
+	return priv->phy0_csi1_dpll_clk && phy->index == 0 && phy->enabled &&
+	       phy->bus_type == V4L2_MBUS_CSI2_DPHY &&
+	       max96724_phy_id(des, phy) == 0;
 }
 
 static int max96724_log_pipe_status(struct max_des *des,
@@ -802,6 +820,36 @@ static int max96724_init(struct max_des *des)
 	return 0;
 }
 
+static int max96724_init_dpll(struct max96724_priv *priv, unsigned int index,
+			      u64 dpll_freq)
+{
+	int ret;
+
+	/* Put DPLL block into reset. */
+	ret = regmap_clear_bits(priv->regmap, MAX96724_DPLL_0(index),
+				MAX96724_DPLL_0_CONFIG_SOFT_RST_N);
+	if (ret)
+		return ret;
+
+	/* Set DPLL frequency. */
+	ret = regmap_update_bits(priv->regmap, MAX96724_BACKTOP22(index),
+				 MAX96724_BACKTOP22_PHY_CSI_TX_DPLL,
+				 FIELD_PREP(MAX96724_BACKTOP22_PHY_CSI_TX_DPLL,
+					    div_u64(dpll_freq, 100000000)));
+	if (ret)
+		return ret;
+
+	/* Enable DPLL frequency. */
+	ret = regmap_set_bits(priv->regmap, MAX96724_BACKTOP22(index),
+			      MAX96724_BACKTOP22_PHY_CSI_TX_DPLL_EN);
+	if (ret)
+		return ret;
+
+	/* Pull DPLL block out of reset. */
+	return regmap_set_bits(priv->regmap, MAX96724_DPLL_0(index),
+			       MAX96724_DPLL_0_CONFIG_SOFT_RST_N);
+}
+
 static int max96724_init_phy(struct max_des *des, struct max_des_phy *phy)
 {
 	struct max96724_priv *priv = des_to_priv(des);
@@ -954,69 +1002,21 @@ static int max96724_init_phy(struct max_des *des, struct max_des_phy *phy)
 			return ret;
 	}
 
-	/* Put DPLL block into reset. */
-	ret = regmap_clear_bits(priv->regmap, MAX96724_DPLL_0(index),
-				MAX96724_DPLL_0_CONFIG_SOFT_RST_N);
-	if (ret)
-		return ret;
+	if (max96724_phy0_csi1_dpll_clk(des, phy)) {
+		dev_dbg(priv->dev, "PHY %u: clock lane driven by CSI1 DPLL\n",
+			phy->index);
 
-#if IS_ENABLED(CONFIG_KBOX_A151_REVA_HOOK)
-	/* Configure both DPLL D-PHY A and C at the same time */
-	if (!is_cphy && index == 0) {
-
-		dev_dbg(priv->dev, "%s: phy->index=%u, phy->mipi.num_data_lanes=%u (%s%s)\n",
-			__func__,
-			phy->index,
-			phy->mipi.num_data_lanes,
-			phy->index >= 2 ? "CKB" : "CKA",
-			phy->mipi.clock_lane == MAX96724_PHY1_ALT_CLOCK ? "ALT": "");
-
-		/* Put D-PHY DPLL0 block into reset. */
-		ret = regmap_clear_bits(priv->regmap, MAX96724_DPLL_0(1),
-					MAX96724_DPLL_0_CONFIG_SOFT_RST_N);
-		if (ret)
-			return ret;
-		/* Set D-PHY DPLL0 frequency. */
-		ret = regmap_update_bits(priv->regmap, MAX96724_BACKTOP22(1),
-					 MAX96724_BACKTOP22_PHY_CSI_TX_DPLL,
-					 FIELD_PREP(MAX96724_BACKTOP22_PHY_CSI_TX_DPLL,
-						    div_u64(dpll_freq, 100000000)));
-		if (ret)
-			return ret;
-
-		/* Enable D-PHY DPLL0 frequency. */
-		ret = regmap_set_bits(priv->regmap, MAX96724_BACKTOP22(1),
-				      MAX96724_BACKTOP22_PHY_CSI_TX_DPLL_EN);
+		ret = max96724_init_dpll(priv, 1, dpll_freq);
 		if (ret)
 			return ret;
 
 		ret = regmap_set_bits(priv->regmap, MAX96724_MIPI_PHY0,
-					 MAX96724_MIPI_PHY0_FORCE_CSI_OUT_EN);
+				      MAX96724_MIPI_PHY0_FORCE_CSI_OUT_EN);
 		if (ret)
 			return ret;
-
-		/* Pull D-PHY DPLL0 block out of reset. */
-		return regmap_set_bits(priv->regmap, MAX96724_DPLL_0(1),
-				       MAX96724_DPLL_0_CONFIG_SOFT_RST_N);
 	}
-#endif
-	/* Set DPLL frequency. */
-	ret = regmap_update_bits(priv->regmap, MAX96724_BACKTOP22(index),
-				 MAX96724_BACKTOP22_PHY_CSI_TX_DPLL,
-				 FIELD_PREP(MAX96724_BACKTOP22_PHY_CSI_TX_DPLL,
-					    div_u64(dpll_freq, 100000000)));
-	if (ret)
-		return ret;
 
-	/* Enable DPLL frequency. */
-	ret = regmap_set_bits(priv->regmap, MAX96724_BACKTOP22(index),
-			      MAX96724_BACKTOP22_PHY_CSI_TX_DPLL_EN);
-	if (ret)
-		return ret;
-
-	/* Pull DPLL block out of reset. */
-	return regmap_set_bits(priv->regmap, MAX96724_DPLL_0(index),
-			       MAX96724_DPLL_0_CONFIG_SOFT_RST_N);
+	return max96724_init_dpll(priv, index, dpll_freq);
 }
 
 static int max96724_set_phy_mode(struct max_des *des, struct max_des_phy *phy,
@@ -1064,7 +1064,8 @@ static int max96724_set_phy_enable(struct max_des *des, struct max_des_phy *phy,
 	 */
 	if (!enable && phy->index == 1 && des->phys[0].enabled &&
 	    (max_des_phy_hw_data_lanes(des, &des->phys[0]) == 4 ||
-	     des->phys[0].mipi.clock_lane == MAX96724_PHY1_ALT_CLOCK))
+	     des->phys[0].mipi.clock_lane == MAX96724_PHY1_ALT_CLOCK ||
+	     max96724_phy0_csi1_dpll_clk(des, &des->phys[0])))
 		return 0;
 
 	if (!enable && phy->index == 2 && des->phys[3].enabled &&
@@ -1074,7 +1075,8 @@ static int max96724_set_phy_enable(struct max_des *des, struct max_des_phy *phy,
 	num_hw_data_lanes = max_des_phy_hw_data_lanes(des, phy);
 
 	if (phy->index == 0 &&
-	    phy->mipi.clock_lane == MAX96724_PHY1_ALT_CLOCK)
+	    (phy->mipi.clock_lane == MAX96724_PHY1_ALT_CLOCK ||
+	     max96724_phy0_csi1_dpll_clk(des, phy)))
 		mask = MAX96724_MIPI_PHY2_PHY_STDB_N_4(1);
 	else if (num_hw_data_lanes == 4)
 		/* PHY 0/1 -> bits [5:4], PHY 2/3 -> bits [7:6]. */
@@ -1457,7 +1459,8 @@ static int max96724_set_tpg(struct max_des *des,
 		return ret;
 
 	return regmap_assign_bits(priv->regmap, MAX96724_MIPI_PHY0,
-				  MAX96724_MIPI_PHY0_FORCE_CSI_OUT_EN, !!entry);
+				  MAX96724_MIPI_PHY0_FORCE_CSI_OUT_EN,
+				  entry || max96724_phy0_csi1_dpll_clk(des, &des->phys[0]));
 }
 
 static const struct max_serdes_tpg_entry max96724_tpg_entries[] = {
@@ -1539,6 +1542,7 @@ static int max96724_probe(struct i2c_client *client)
 	struct device *dev = &client->dev;
 	struct max96724_priv *priv;
 	struct max_des_ops *ops;
+	u32 val;
 	int ret;
 
 	priv = devm_kzalloc(dev, sizeof(*priv), GFP_KERNEL);
@@ -1623,6 +1627,9 @@ static int max96724_probe(struct i2c_client *client)
 			priv->fsync_internal_hz, priv->fsync_tx_id);
 		return -EINVAL;
 	}
+
+	if (!fwnode_property_read_u32(dev_fwnode(dev), "phy0-csi1-dpll-clock", &val))
+		priv->phy0_csi1_dpll_clk = !!val;
 
 	if (priv->gpiod_enable) {
 		/* PWDN must be held for 1us for reset */

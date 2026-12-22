@@ -17,6 +17,8 @@
  *                            used to receive the external GMSL frame sync trigger pulse)
  *   LINK_FREQ              - Optional link frequency; defaults to 1 GHz
  *   DES_CLOCK_LANE         - Optional output clock lane; defaults to 0
+ *   DES_PHY0_CSI1_DPLL_CLK - Optional (0/1) board quirk: PHY0 D-PHY clock lane driven by the
+ *                            CSI1 (PHY1) DPLL with forced CSI clock lanes (e.g. Kontron KBox A-151)
  */
 
 #ifndef LINK_FREQ
@@ -142,6 +144,9 @@ Name (_DSD, Package ()          // _DSD: Device-Specific Data
          */
         #ifdef DES_FSIN_GPIO_PIN
         Package () { "des-fsin-gpios", Package () { DES_REF, 0, 0, 0 } },
+        #endif
+        #ifdef DES_PHY0_CSI1_DPLL_CLK
+        Package () { "phy0-csi1-dpll-clock", DES_PHY0_CSI1_DPLL_CLK }, // Run CSI1 DPLL for PHY0 D-PHY clock lane
         #endif
 
     },
