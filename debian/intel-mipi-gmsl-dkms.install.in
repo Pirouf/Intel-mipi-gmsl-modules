@@ -23,6 +23,7 @@ debian/helpers/ipu_max9x_bind.sh		/usr/share/camera
 debian/helpers/99-ipu-gmsl-mipi.rules		/lib/udev/rules.d
 debian/helpers/max20087_i2c*.sh               /usr/share/camera
 debian/helpers/max96724_i2c*.sh               /usr/share/camera
+debian/helpers/ipu7-csi-dump.py               /usr/share/camera
 debian/helpers/mtbf-test-*.sh                 /usr/share/camera
 debian/helpers/10-max20087-poc-cycle.conf     /usr/lib/systemd/system/v4l2-gmsl-init.service.d
 debian/helpers/10-ignore-intel-ipu7-blacklist.conf     /usr/lib/systemd/system/modprobe@intel-ipu7-isys.service.d
