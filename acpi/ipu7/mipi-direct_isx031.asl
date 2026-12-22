@@ -25,7 +25,7 @@ DefinitionBlock ("", "SSDT", 2, "", "IMG_IPU", 0x20260807)
     External (_SB.PC00.IPU0, DeviceObj)
     External (_SB.GPI1, DeviceObj)          // GPIO controller for RESET
 
-    Include ("_ipu.asl")
+    #include "_ipu.asl"
 
     Scope (\_SB.PC00)
     {

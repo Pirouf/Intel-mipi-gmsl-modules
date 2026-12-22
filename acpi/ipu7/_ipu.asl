@@ -1,7 +1,14 @@
 /*
  * SPDX-License-Identifier: GPL-2.0
  * Copyright (c) 2026 Intel Corporation.
+ *
+ * Must be included with the #include preprocessor directive (not ASL Include()).
+ *   IPU_PRT0_LANES - Optional IPU0 MIPI port 0 data lanes (2 or 4); defaults to 4
  */
+
+#ifndef IPU_PRT0_LANES
+#define IPU_PRT0_LANES 4
+#endif
 
 External (_SB.PC00.IPU0, DeviceObj) // Reuse IPU0 Device from existing SSDT ACPI table
 
@@ -24,7 +31,11 @@ Scope (\_SB.PC00.IPU0)
     {
         ToUUID("daffd814-6eba-4d8c-8a91-bc9bbf4aa301"), // Device Properties
         Package () { 
+            #if IPU_PRT0_LANES == 2
+            Package () { "mipi-img-data-lanes", Package () { 1, 2 } }
+            #else
             Package () { "mipi-img-data-lanes", Package () { 1, 2, 3, 4 } }
+            #endif
         },
     })
     Name (PRT1, Package()

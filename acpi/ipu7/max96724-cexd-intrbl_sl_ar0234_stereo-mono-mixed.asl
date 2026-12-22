@@ -59,7 +59,7 @@ DefinitionBlock ("", "SSDT", 2, "", "IMG_IPU", 0x20260907)
 {
     External (_SB.PC00, DeviceObj) // Root device
 
-    Include ("_ipu.asl")
+    #include "_ipu.asl"
 
     Scope (\_SB.PC00)
     {
