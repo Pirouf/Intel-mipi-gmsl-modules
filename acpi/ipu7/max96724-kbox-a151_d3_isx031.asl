@@ -66,6 +66,7 @@ DefinitionBlock ("", "SSDT", 2, "", "IMG_IPU", 0x20261110)
             #define DES_PHY_TYPE 1
             #define DES_I2C_ADDR 0x0027
             #define DES_LANES 4
+            #define DES_CLOCK_LANE 5
             #define DES_INTERNAL_PHY 4
             #define DES_TO_MIPI_PORT 0
             #define DES_I2C_BUS "\\_SB.PC00.I2C1"
@@ -113,6 +114,7 @@ DefinitionBlock ("", "SSDT", 2, "", "IMG_IPU", 0x20261110)
             #undef DES_PHY_TYPE
             #undef DES_I2C_ADDR
             #undef DES_LANES
+            #undef DES_CLOCK_LANE
             #undef DES_INTERNAL_PHY
             #undef DES_TO_MIPI_PORT
             #undef DES_I2C_BUS
